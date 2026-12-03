@@ -97,3 +97,6 @@ body {
 #msgInput { resize: none; max-height: 120px; }
 @media (max-width: 767.98px) { .chat-wrap { height: auto; } .chat-wrap > div { height: 70vh; } }
 #roomTitle { float: none; display: block; margin: 0; }
+.chat-bubble-file { min-width: 220px; }
+.chat-dl { display: inline-block; font-size: .75rem; padding: 1px 8px; }
+.btn-xs { line-height: 1.4; }

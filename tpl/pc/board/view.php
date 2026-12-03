@@ -26,10 +26,13 @@ $oCommon = new C();
         <?php if (COUNT($aFiles) > 0) { ?>
         <div class="border rounded p-2 mb-3 bg-light small">
             <?php foreach ($aFiles As $aFile) { ?>
-                <div>
-                    <i class="fas fa-paperclip text-muted mr-1"></i>
-                    <a href="/board/download?nIdx=<?= intval($aFile['nIdx']) ?>"><?= C::h($aFile['cOrgName']) ?></a>
-                    <span class="text-muted">(<?= $oCommon->getFileConvert( intval($aFile['nSize']) ) ?>, 다운로드 <?= number_format($aFile['nDown']) ?>)</span>
+                <div class="d-flex align-items-center py-1">
+                    <i class="fas fa-paperclip text-muted mr-2"></i>
+                    <span class="text-break mr-2"><?= C::h($aFile['cOrgName']) ?></span>
+                    <span class="text-muted text-nowrap">(<?= $oCommon->getFileConvert( intval($aFile['nSize']) ) ?>, 다운로드 <?= number_format($aFile['nDown']) ?>)</span>
+                    <a href="/board/download?nIdx=<?= intval($aFile['nIdx']) ?>" class="btn btn-sm btn-outline-secondary ml-auto text-nowrap">
+                        <i class="fas fa-download mr-1"></i>다운로드
+                    </a>
                 </div>
             <?php } ?>
         </div>

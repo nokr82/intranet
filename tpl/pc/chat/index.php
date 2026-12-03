@@ -176,17 +176,25 @@ document.addEventListener('DOMContentLoaded', function () {
 
         var $bubble = $('<div class="chat-bubble">');
         if (m.emType === 'IMAGE') {
+            // 이미지 : 클릭하면 새 탭에서 크게 보기 + 아래 다운로드 버튼
             var cUrl = '/chat/image?nIdx=' + m.nIdx;
             $bubble.addClass('chat-bubble-img').append(
-                $('<a target="_blank" rel="noopener">').attr('href', cUrl).append($('<img loading="lazy">').attr({ src: cUrl, alt: m.cOrgName }))
+                $('<a target="_blank" rel="noopener" title="크게 보기">').attr('href', cUrl).append($('<img loading="lazy">').attr({ src: cUrl, alt: m.cOrgName })),
+                $('<a class="btn btn-xs btn-light chat-dl mt-1">').attr({ href: '/chat/download?nIdx=' + m.nIdx, title: m.cOrgName })
+                    .append($('<i class="fas fa-download mr-1">'), document.createTextNode('다운로드'))
             );
         } else if (m.emType === 'FILE') {
-            $bubble.append(
-                $('<a class="chat-file">').attr('href', '/chat/download?nIdx=' + m.nIdx).append(
-                    $('<i class="fas fa-file-download mr-2">'),
-                    $('<span class="text-break">').text(m.cOrgName),
-                    $('<span class="small text-muted ml-1">').text('(' + m.cSize + ')')
-                )
+            // 파일 : 이름·크기 + 다운로드 버튼
+            $bubble.addClass('chat-bubble-file').append(
+                $('<div class="d-flex align-items-center">').append(
+                    $('<i class="fas fa-file-alt fa-2x text-muted mr-2">'),
+                    $('<div class="mr-2" style="min-width:0;">').append(
+                        $('<div class="text-break font-weight-bold">').text(m.cOrgName),
+                        $('<div class="small text-muted">').text(m.cSize)
+                    )
+                ),
+                $('<a class="btn btn-sm btn-main btn-block mt-2">').attr('href', '/chat/download?nIdx=' + m.nIdx)
+                    .append($('<i class="fas fa-download mr-1">'), document.createTextNode('다운로드'))
             );
         } else {
             $bubble.text(m.txContent);
