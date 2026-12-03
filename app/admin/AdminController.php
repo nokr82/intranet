@@ -244,7 +244,7 @@ Class AdminController extends BaseController
             CommonClass::alertMove('이미 사용 중인 아이디입니다.');
         }
 
-        $cTempPass = CommonClass::makeTempPass();
+        $cTempPass = 'test1234';
         $oCommon   = new CommonClass();
 
         $nNewIdx = $this->oMemberModel->insertMember( $aParam + [
@@ -258,9 +258,8 @@ Class AdminController extends BaseController
             CommonClass::alertMove('등록에 실패했습니다.');
         }
 
-        // 임시 비밀번호는 DB 에 해시로만 있으므로 지금 한 번만 보여줌
         CommonClass::alertMove(
-            "등록되었습니다.\n\n아이디 : {$aIn['cUserId']}\n임시 비밀번호 : {$cTempPass}\n\n이 창을 닫으면 다시 볼 수 없습니다. 직원에게 전달해 주세요.",
+            "등록되었습니다.\n\n아이디 : {$aIn['cUserId']}\n임시 비밀번호 : {$cTempPass}\n\n첫 로그인 때 비밀번호 변경 화면이 뜹니다.",
             '/admin/memberForm?nIdx='.$nNewIdx
         );
     }

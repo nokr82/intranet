@@ -69,6 +69,11 @@ Class MypageController extends BaseController
             CommonClass::alertMove('현재 비밀번호와 다른 비밀번호를 입력해 주세요.');
         }
 
+        // 고정 임시 비밀번호는 모두가 아는 값이므로 본인 비밀번호로 쓸 수 없음
+        if ($cNewPass === 'test1234') {
+            CommonClass::alertMove('임시 비밀번호와 같은 비밀번호는 사용할 수 없습니다.');
+        }
+
         if (strtolower($cNewPass) === strtolower($aMe['cUserId'])) {
             CommonClass::alertMove('아이디와 같은 비밀번호는 사용할 수 없습니다.');
         }

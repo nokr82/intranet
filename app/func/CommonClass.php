@@ -83,25 +83,12 @@ Class CommonClass
     }
 
     /**
-     * 임시 비밀번호 생성 (10자, 영문+숫자 반드시 포함)
-     * - 헷갈리는 글자(0 O o 1 l I) 제외 : 관리자가 말이나 메신저로 전달할 때 오타 방지
+     * 임시 비밀번호 (test1234 고정)
+     * - 첫 로그인 때 비밀번호 변경이 강제되므로(emPassChange = Y) 고정값으로 사용
      */
     public static function makeTempPass() : String
     {
-        $cLetter = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ';
-        $cDigit  = '23456789';
-        $cAll    = $cLetter.$cDigit;
-
-        $aPass = [
-            $cLetter[ random_int(0, strlen($cLetter) - 1) ],
-            $cDigit[ random_int(0, strlen($cDigit) - 1) ],
-        ];
-        for ($i = 0; $i < 8; $i++) {
-            $aPass[] = $cAll[ random_int(0, strlen($cAll) - 1) ];
-        }
-        shuffle($aPass);
-
-        return implode('', $aPass);
+        return 'test1234';
     }
 
     /**

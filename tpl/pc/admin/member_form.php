@@ -92,7 +92,7 @@ $aVal = $bEdit ? $aTarget : [
 
                     <?php if (!$bEdit) { ?>
                         <div class="alert alert-light border small mb-0">
-                            <i class="fas fa-key mr-1"></i> 저장하면 임시 비밀번호가 발급되어 한 번만 표시됩니다. 직원은 첫 로그인 때 비밀번호를 바꿔야 합니다.
+                            <i class="fas fa-key mr-1"></i> 임시 비밀번호는 <b>test1234</b> 입니다. 직원은 첫 로그인 때 비밀번호를 바꿔야 합니다.
                         </div>
                     <?php } ?>
                 </div>
