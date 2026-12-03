@@ -22,7 +22,8 @@ services:
       db:
         condition: service_healthy
     ports:
-      - "${HTTP_PORT:-8080}:80"
+      # 서버 nginx 뒤에 둘 때는 .env 에서 HTTP_BIND=127.0.0.1 → 외부에서 포트로 직접 접속 불가
+      - "${HTTP_BIND:-0.0.0.0}:${HTTP_PORT:-8080}:80"
     environment:
       # 설치 마법사 DB 칸을 미리 채우는 값 (실제 접속 정보는 설치 때 config/db.php 로 저장)
       DB_HOST: db

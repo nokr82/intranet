@@ -4,7 +4,8 @@
 !/config/db.sample.php
 /app/variables/db.php
 
-# Docker 실행 데이터 (DB·첨부·업로드·설정)
+# Docker 설정 (DB 비밀번호 포함) · 실행 데이터 (DB·첨부·업로드·설정)
+.env
 /data/
 /dist/
 
