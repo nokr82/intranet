@@ -1,0 +1,53 @@
+/* 인트라넷 공통 스타일
+ * --main-color : 관리자 > 회사 설정의 대표색 (header.php 에서 주입)
+ */
+
+/* 한글 폰트 (OS 기본 폰트 사용, 외부 폰트 미사용) */
+body {
+    font-family: -apple-system, BlinkMacSystemFont, "Malgun Gothic", "맑은 고딕", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+}
+
+/* 대표색 적용 */
+.btn-main {
+    background-color: var(--main-color);
+    border-color: var(--main-color);
+    color: #fff;
+}
+.btn-main:hover,
+.btn-main:focus {
+    filter: brightness(0.9);
+    color: #fff;
+}
+.card-main.card-outline {
+    border-top: 3px solid var(--main-color);
+}
+.sidebar-dark-primary .nav-sidebar > .nav-item > .nav-link.active {
+    background-color: var(--main-color);
+}
+.login-page .card-main.card-outline {
+    border-top-color: var(--main-color);
+}
+
+/* 로고 */
+.brand-link {
+    display: flex;
+    align-items: center;
+    min-height: 57px;
+}
+.brand-link .brand-logo {
+    max-height: 40px;
+    max-width: 100%;
+}
+.sidebar-collapse .brand-link .brand-logo {
+    max-width: 40px;          /* 메뉴 접었을 때 */
+}
+.login-logo-img {
+    max-height: 60px;
+    max-width: 100%;
+}
+
+/* 페이징 */
+.pagination .page-item.active .page-link {
+    background-color: var(--main-color);
+    border-color: var(--main-color);
+}

@@ -1,0 +1,390 @@
+<?php
+namespace App\admin;
+
+use App\BaseController;
+use App\func\CommonClass;
+use App\admin\SettingModel;
+use App\admin\DeptModel;
+use App\member\MemberModel;
+
+/**
+ * 관리자
+ *   /admin/setting          회사 설정 화면 (회사명·로고·파비콘·대표색)
+ *   /admin/settingProc      회사 설정 저장 (POST)
+ *   /admin/member           사용자 목록
+ *   /admin/memberForm       사용자 등록·수정 화면 (?nIdx= 있으면 수정)
+ *   /admin/memberProc       사용자 등록·수정 저장 (POST)
+ *   /admin/memberPassReset  임시 비밀번호 발급 (POST)
+ *   /admin/dept             부서 목록·등록·수정
+ *   /admin/deptProc         부서 저장 (POST)
+ */
+Class AdminController extends BaseController
+{
+    protected $oSettingModel;
+    protected $oMemberModel;
+    protected $oDeptModel;
+
+    // 로고 저장 폴더 (웹에서 바로 보여야 하므로 public 안)
+    protected $cLogoDir = __DIR__.'/../../public/upload/logo/';
+
+    public function __construct()
+    {
+        parent::__construct();
+
+        $this->checkAdmin();
+
+        $this->oSettingModel = new SettingModel();
+        $this->oMemberModel  = new MemberModel();
+        $this->oDeptModel    = new DeptModel();
+    }
+
+    public function index()
+    {
+        CommonClass::moveUrl('/admin/setting');
+    }
+
+    /**
+     * 회사 설정 화면
+     */
+    public function setting()
+    {
+        $this->layout( 'pc/admin/setting', [ 'cPageTitle' => '회사 설정' ] );
+    }
+
+    /**
+     * 회사 설정 저장
+     */
+    public function settingProc()
+    {
+        $this->checkPost();
+
+        $aSetting = $this->viewClass->__getShareDataVal('setting');
+
+        // 회사명
+        $cCompanyName = CommonClass::getRequest('cCompanyName');
+        if (!is_string($cCompanyName) || $cCompanyName == '' || mb_strlen($cCompanyName) > 50) {
+            CommonClass::alertMove('회사명은 1~50자로 입력해 주세요.');
+        }
+
+        // 대표색 (#RRGGBB 만 허용 → CSS 에 그대로 넣어도 안전)
+        $cMainColor = CommonClass::getRequest('cMainColor');
+        if (!is_string($cMainColor) || !preg_match('/^#[0-9a-fA-F]{6}$/', $cMainColor)) {
+            CommonClass::alertMove('대표색 형식이 올바르지 않습니다.');
+        }
+
+        // 로고 / 파비콘 업로드 (선택)
+        $aUpload = [];
+        foreach ([ 'cLogoFile' => 'logo', 'cFaviconFile' => 'favicon' ] As $cKey => $cPrefix) {
+            if (isset($_FILES[$cKey]) && $_FILES[$cKey]['error'] != UPLOAD_ERR_NO_FILE) {
+                $aResult = $this->uploadImage( $_FILES[$cKey], $cPrefix );
+
+                if ($aResult['result'] !== true) {
+                    CommonClass::alertMove( $aResult['msg'] );
+                }
+                $aUpload[$cKey] = $aResult['cFileName'];
+            }
+        }
+
+        // 로고 삭제 체크
+        if (CommonClass::getRequest('bLogoDel') == 'Y' && !isset($aUpload['cLogoFile'])) {
+            $aUpload['cLogoFile'] = '';
+        }
+
+        // 저장
+        $this->oSettingModel->setSetting( 'cCompanyName', $cCompanyName );
+        $this->oSettingModel->setSetting( 'cMainColor', $cMainColor );
+
+        foreach ($aUpload As $cKey => $cFileName) {
+            $this->oSettingModel->setSetting( $cKey, $cFileName );
+
+            // 예전 파일 삭제
+            if (!empty($aSetting[$cKey]) && $aSetting[$cKey] != $cFileName) {
+                $cOld = $this->cLogoDir.basename($aSetting[$cKey]);
+                if (is_file($cOld)) { @unlink($cOld); }
+            }
+        }
+
+        CommonClass::alertMove( '저장되었습니다.', '/admin/setting' );
+    }
+
+    /* =====================================================================
+     * 사용자 관리
+     * ===================================================================== */
+
+    /**
+     * 사용자 목록
+     */
+    public function member()
+    {
+        $aList = $this->oMemberModel->getList( [
+            'nPage'    => CommonClass::getRequest('nPage'),
+            'nDeptIdx' => CommonClass::getRequest('nDeptIdx'),
+            'cUse'     => CommonClass::getRequest('cUse'),
+            'sKeyword' => CommonClass::getRequest('sKeyword'),
+        ] );
+
+        $this->layout( 'pc/admin/member_list', [
+            'cPageTitle' => '사용자 관리',
+            'aList'      => $aList,
+            'aDeptList'  => $this->oDeptModel->getList(),
+        ] );
+    }
+
+    /**
+     * 사용자 등록·수정 화면
+     */
+    public function memberForm()
+    {
+        $nIdx    = intval( CommonClass::getRequest('nIdx') );
+        $aTarget = [];
+
+        if ($nIdx > 0) {
+            $aTarget = $this->oMemberModel->getMember( $nIdx );
+            if (!is_array($aTarget)) {
+                CommonClass::alertMove( '없는 사용자입니다.', '/admin/member' );
+            }
+        }
+
+        $this->layout( 'pc/admin/member_form', [
+            'cPageTitle' => $nIdx > 0 ? '사용자 수정' : '사용자 등록',
+            'aTarget'    => $aTarget,
+            'aDeptList'  => $this->oDeptModel->getList( true ),
+        ] );
+    }
+
+    /**
+     * 사용자 등록·수정 저장
+     * - 등록 : 임시 비밀번호를 자동 발급해서 한 번만 보여줌 (관리자가 직원에게 전달)
+     * - 수정 : 비밀번호는 건드리지 않음 (초기화는 memberPassReset)
+     */
+    public function memberProc()
+    {
+        $this->checkPost();
+
+        $nIdx    = intval( CommonClass::getRequest('nIdx') );
+        $aMe     = $this->viewClass->__getShareDataVal('member');
+        $bIsSelf = $nIdx > 0 && $nIdx == intval($aMe['nIdx']);
+
+        // 입력값 정리 (배열로 넘어오는 등 이상한 값은 빈 문자열)
+        $aIn = [];
+        foreach ([ 'cUserId', 'cName', 'cPosition', 'cPhone', 'cEmail', 'emLevel', 'emUse' ] As $cKey) {
+            $vVal = CommonClass::getRequest($cKey);
+            $aIn[$cKey] = is_string($vVal) ? trim($vVal) : '';
+        }
+        $nDeptIdx = intval( CommonClass::getRequest('nDeptIdx') );
+
+        // ---- 검증 ----
+        if ($aIn['cName'] == '' || mb_strlen($aIn['cName']) > 50) {
+            CommonClass::alertMove('이름은 1~50자로 입력해 주세요.');
+        }
+        if (!$this->oDeptModel->isUseDept( $nDeptIdx )) {
+            CommonClass::alertMove('부서를 선택해 주세요.');
+        }
+        if (mb_strlen($aIn['cPosition']) > 50) {
+            CommonClass::alertMove('직급은 50자 이하로 입력해 주세요.');
+        }
+        if ($aIn['cPhone'] != '' && !preg_match('/^[0-9\-+ ]{1,20}$/', $aIn['cPhone'])) {
+            CommonClass::alertMove('연락처는 숫자와 - 만 입력해 주세요.');
+        }
+        if ($aIn['cEmail'] != '' && (strlen($aIn['cEmail']) > 100 || !filter_var($aIn['cEmail'], FILTER_VALIDATE_EMAIL))) {
+            CommonClass::alertMove('이메일 형식이 올바르지 않습니다.');
+        }
+        if (!in_array($aIn['emLevel'], [ 'ADMIN', 'USER' ], true) || !in_array($aIn['emUse'], [ 'Y', 'N' ], true)) {
+            CommonClass::alertMove('권한 또는 사용 여부 값이 올바르지 않습니다.');
+        }
+
+        $aParam = [
+            'cName'     => $aIn['cName'],
+            'nDeptIdx'  => $nDeptIdx,
+            'cPosition' => $aIn['cPosition'],
+            'cPhone'    => $aIn['cPhone'],
+            'cEmail'    => $aIn['cEmail'],
+            'emLevel'   => $aIn['emLevel'],
+            'emUse'     => $aIn['emUse'],
+        ];
+
+        // ---- 수정 ----
+        if ($nIdx > 0) {
+            $aTarget = $this->oMemberModel->getMember( $nIdx );
+            if (!is_array($aTarget)) {
+                CommonClass::alertMove( '없는 사용자입니다.', '/admin/member' );
+            }
+
+            // 본인 권한·사용 여부는 바꿀 수 없음 (실수로 스스로 잠기는 것 방지)
+            if ($bIsSelf && ($aIn['emLevel'] != $aTarget['emLevel'] || $aIn['emUse'] != $aTarget['emUse'])) {
+                CommonClass::alertMove('본인 계정의 권한·사용 여부는 바꿀 수 없습니다. 다른 관리자에게 요청하세요.');
+            }
+
+            // 마지막 관리자 보호 : 지금 사용 중인 관리자인데 관리자가 아니게 되는 경우
+            $bWasActiveAdmin = $aTarget['emLevel'] == 'ADMIN' && $aTarget['emUse'] == 'Y';
+            $bWillBeAdmin    = $aIn['emLevel'] == 'ADMIN' && $aIn['emUse'] == 'Y';
+
+            if ($bWasActiveAdmin && !$bWillBeAdmin && $this->oMemberModel->countActiveAdmin( $nIdx ) == 0) {
+                CommonClass::alertMove('마지막 관리자입니다. 다른 관리자를 먼저 지정해 주세요.');
+            }
+
+            if (!$this->oMemberModel->updateMember( $nIdx, $aParam )) {
+                CommonClass::alertMove('저장에 실패했습니다.');
+            }
+
+            CommonClass::alertMove( '저장되었습니다.', '/admin/memberForm?nIdx='.$nIdx );
+        }
+
+        // ---- 등록 ----
+        if (!preg_match('/^[a-z0-9_.]{3,30}$/', $aIn['cUserId'])) {
+            CommonClass::alertMove('아이디는 영문 소문자·숫자·_ . 로 3~30자입니다.');
+        }
+        if ($this->oMemberModel->existUserId( $aIn['cUserId'] )) {
+            CommonClass::alertMove('이미 사용 중인 아이디입니다.');
+        }
+
+        $cTempPass = CommonClass::makeTempPass();
+        $oCommon   = new CommonClass();
+
+        $nNewIdx = $this->oMemberModel->insertMember( $aParam + [
+            'cUserId'      => $aIn['cUserId'],
+            'cPass'        => $oCommon->makeUserPass( $cTempPass ),
+            'emPassChange' => 'Y',                  // 첫 로그인 때 변경 강제
+            'dtDate'       => date('Y-m-d H:i:s'),
+        ] );
+
+        if ($nNewIdx < 1) {
+            CommonClass::alertMove('등록에 실패했습니다.');
+        }
+
+        // 임시 비밀번호는 DB 에 해시로만 있으므로 지금 한 번만 보여줌
+        CommonClass::alertMove(
+            "등록되었습니다.\n\n아이디 : {$aIn['cUserId']}\n임시 비밀번호 : {$cTempPass}\n\n이 창을 닫으면 다시 볼 수 없습니다. 직원에게 전달해 주세요.",
+            '/admin/memberForm?nIdx='.$nNewIdx
+        );
+    }
+
+    /**
+     * 임시 비밀번호 발급 (비밀번호 초기화)
+     */
+    public function memberPassReset()
+    {
+        $this->checkPost();
+
+        $nIdx    = intval( CommonClass::getRequest('nIdx') );
+        $aTarget = $this->oMemberModel->getMember( $nIdx );
+
+        if (!is_array($aTarget)) {
+            CommonClass::alertMove( '없는 사용자입니다.', '/admin/member' );
+        }
+
+        $cTempPass = CommonClass::makeTempPass();
+
+        if (!$this->oMemberModel->setPassword( $nIdx, $cTempPass, 'Y' )) {
+            CommonClass::alertMove('비밀번호 초기화에 실패했습니다.');
+        }
+
+        CommonClass::alertMove(
+            "임시 비밀번호가 발급되었습니다.\n\n아이디 : {$aTarget['cUserId']}\n임시 비밀번호 : {$cTempPass}\n\n다음 로그인 때 비밀번호 변경 화면이 뜹니다.",
+            '/admin/memberForm?nIdx='.$nIdx
+        );
+    }
+
+    /* =====================================================================
+     * 부서 관리
+     * ===================================================================== */
+
+    /**
+     * 부서 목록 (같은 화면에서 등록·수정)
+     */
+    public function dept()
+    {
+        $this->layout( 'pc/admin/dept', [
+            'cPageTitle' => '부서 관리',
+            'aDeptList'  => $this->oDeptModel->getList(),
+        ] );
+    }
+
+    /**
+     * 부서 저장 (nIdx 없으면 등록, 있으면 수정)
+     */
+    public function deptProc()
+    {
+        $this->checkPost();
+
+        $nIdx  = intval( CommonClass::getRequest('nIdx') );
+        $cName = CommonClass::getRequest('cName');
+        $cName = is_string($cName) ? trim($cName) : '';
+        $nSort = intval( CommonClass::getRequest('nSort') );
+        $cUse  = CommonClass::getRequest('emUse');
+
+        if ($cName == '' || mb_strlen($cName) > 50) {
+            CommonClass::alertMove('부서명은 1~50자로 입력해 주세요.');
+        }
+        if ($this->oDeptModel->existName( $cName, $nIdx )) {
+            CommonClass::alertMove('이미 있는 부서명입니다.');
+        }
+
+        // 등록
+        if ($nIdx < 1) {
+            if (!$this->oDeptModel->insertDept( $cName, $nSort )) {
+                CommonClass::alertMove('등록에 실패했습니다.');
+            }
+            CommonClass::alertMove( '등록되었습니다.', '/admin/dept' );
+        }
+
+        // 수정
+        $aDept = $this->oDeptModel->getDept( $nIdx );
+        if (!is_array($aDept)) {
+            CommonClass::alertMove( '없는 부서입니다.', '/admin/dept' );
+        }
+
+        $cUse = in_array($cUse, [ 'Y', 'N' ], true) ? $cUse : $aDept['emUse'];
+
+        // 소속 인원이 있으면 사용 중지 불가 (소속 없는 직원이 생기는 것 방지)
+        if ($cUse == 'N' && $aDept['emUse'] == 'Y') {
+            $nCnt = $this->oDeptModel->countMember( $nIdx );
+            if ($nCnt > 0) {
+                CommonClass::alertMove("소속 직원 {$nCnt}명이 있어 사용 중지할 수 없습니다. 먼저 다른 부서로 옮겨 주세요.");
+            }
+        }
+
+        if (!$this->oDeptModel->updateDept( $nIdx, [ 'cName' => $cName, 'nSort' => $nSort, 'emUse' => $cUse ] )) {
+            CommonClass::alertMove('저장에 실패했습니다.');
+        }
+
+        CommonClass::alertMove( '저장되었습니다.', '/admin/dept' );
+    }
+
+    /**
+     * 이미지 업로드 (png/jpg/gif/webp, 2MB 이하)
+     * - SVG 는 받지 않음 : 파일 안에 스크립트를 넣을 수 있어 XSS 위험
+     * - 확장자 + 실제 이미지 여부(getimagesize) 둘 다 확인
+     * - 저장 파일명은 랜덤 (원본 파일명 사용 안 함)
+     */
+    protected function uploadImage( Array $aFile, String $cPrefix ) : Array
+    {
+        $aAllow = [ IMAGETYPE_PNG => 'png', IMAGETYPE_JPEG => 'jpg', IMAGETYPE_GIF => 'gif', IMAGETYPE_WEBP => 'webp' ];
+
+        if ($aFile['error'] != UPLOAD_ERR_OK || !is_uploaded_file($aFile['tmp_name'])) {
+            return [ 'result' => false, 'msg' => '파일 업로드에 실패했습니다.' ];
+        }
+
+        if ($aFile['size'] > 2 * 1024 * 1024) {
+            return [ 'result' => false, 'msg' => '이미지는 2MB 이하만 올릴 수 있습니다.' ];
+        }
+
+        $aInfo = @getimagesize( $aFile['tmp_name'] );
+        if ($aInfo === false || !isset($aAllow[ $aInfo[2] ])) {
+            return [ 'result' => false, 'msg' => 'png, jpg, gif, webp 이미지만 올릴 수 있습니다.' ];
+        }
+
+        if (!is_dir($this->cLogoDir)) {
+            @mkdir( $this->cLogoDir, 0755, true );
+        }
+
+        $cFileName = $cPrefix.'_'.date('YmdHis').'_'.bin2hex(random_bytes(4)).'.'.$aAllow[ $aInfo[2] ];
+
+        if (!move_uploaded_file( $aFile['tmp_name'], $this->cLogoDir.$cFileName )) {
+            return [ 'result' => false, 'msg' => '파일 저장에 실패했습니다. upload 폴더 권한을 확인하세요.' ];
+        }
+
+        return [ 'result' => true, 'msg' => '', 'cFileName' => $cFileName ];
+    }
+
+}

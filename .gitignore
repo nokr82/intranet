@@ -1,0 +1,20 @@
+# Dependencies (regenerate with `composer install`)
+/vendor/
+
+# Runtime temp/log files
+/_tmp/
+*.log
+
+# 업로드 파일 (회사별 데이터, 소스 아님)
+/files/*
+!/files/.gitkeep
+/public/upload/*
+!/public/upload/.gitkeep
+
+# OS junk
+.DS_Store
+Thumbs.db
+
+# Editor/IDE
+.vscode/
+.idea/
