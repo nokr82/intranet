@@ -1,3 +1,6 @@
+# 설치별 DB 접속 정보 (비밀번호 포함)
+/app/variables/db.php
+
 # Dependencies (regenerate with `composer install`)
 /vendor/
 

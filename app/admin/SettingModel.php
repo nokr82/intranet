@@ -29,7 +29,7 @@ Class SettingModel extends models
         $aResult = $this->aDefault;
 
         try {
-            $oData = $this->connection('slave')->getAll( "SELECT `cKey`, `txValue` FROM `TBL_SETTING`" );
+            $oData = $this->connection()->getAll( "SELECT `cKey`, `txValue` FROM `TBL_SETTING`" );
 
             foreach ($oData As $aRow) {
                 $aResult[ $aRow['cKey'] ] = $aRow['txValue'];
@@ -49,7 +49,7 @@ Class SettingModel extends models
             return false;
         }
 
-        $oDB    = $this->connection('master');
+        $oDB    = $this->connection();
         $cKey   = $oDB->escapeString( $cKey );
         $cValue = $oDB->escapeString( $cValue );
 

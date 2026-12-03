@@ -5,26 +5,24 @@ use mysqli;
 use Exception;
 
 /**
- * DB 처리 클래스 (꿀파일 MySQLiClass 구조 동일)
+ * DB 처리 클래스 (꿀파일 MySQLiClass 구조 기반, DB 1개 사용)
  *
  * 사용 예
- *   $this->connection('slave')->getRow( $sQuery );
- *   $this->connection('master')->insert( 'TBL_MEMBER', [ 'cUserId' => 'hong' ] );
- *   $this->connection('master')->update( 'TBL_MEMBER', [ 'param' => [...], 'where' => [ 'nIdx' => 1 ] ] );
+ *   $this->connection()->getRow( $sQuery );
+ *   $this->connection()->insert( 'TBL_MEMBER', [ 'cUserId' => 'hong' ] );
+ *   $this->connection()->update( 'TBL_MEMBER', [ 'param' => [...], 'where' => [ 'nIdx' => 1 ] ] );
+ *
+ * 접속 정보 : app/variables/db.php (설치마다 다름, git 에 올리지 않음)
  *
  * ※ 쿼리에 사용자 입력을 넣을 때는 반드시 escapeString() 또는 intval() 처리
  */
 Class MySQLiClass
 {
-    protected static $master;
-    protected static $slave;
+    protected static $oConn;          // 요청당 접속 1개를 모든 모델이 같이 씀
     protected static $cErrorMsg;
 
-    protected $oDB        = null;
-    public $autoReconnect = true;
     public $bDebugMode    = false;
     protected $_lastQuery = '';
-    public $strHost = '';
 
     public function __construct()
     {
@@ -32,97 +30,58 @@ Class MySQLiClass
     }
 
     /**
-     * 디비 정보 세팅
-     * - 접속 도메인별로 DB 를 나눔
-     * - 회사별 설치 시 default 항목만 그 회사 DB 정보로 바꾸면 됨
+     * 접속 정보 (app/variables/db.php)
+     * return [ 'cHost', 'cUser', 'cPwd', 'cDbName', 'cPort' ]
      */
-    public function getDbInfo( $type='slave' )
+    public function getDbInfo() : Array
     {
-        $dInfo = '';
+        static $aConf = null;
 
-        $cHostName = isset($_SERVER['HTTP_HOST']) && !empty($_SERVER['HTTP_HOST']) ? $_SERVER['HTTP_HOST'] : '';
-        // 가끔 대문자로 들어오는 url때문에 + 포트 제거 (dev.intranet.local:8080 → dev.intranet.local)
-        $cHostName = strtolower( preg_replace('/:\d+$/', '', $cHostName) );
-
-        /**
-         * 콘솔(cron)에서 실행 시 처리를 위한 코드
-         * php xxx.php dev  → 개발 디비
-         * php xxx.php real → 실 서버 디비
-         */
-        if (isset($_SERVER['argv'][1]) && !empty($_SERVER['argv'][1]) && in_array($_SERVER['argv'][1], [ 'dev', 'real' ])) {
-            $cHostName = $_SERVER['argv'][1] == 'real' ? 'real' : 'dev.intranet.local';
+        if ($aConf === null) {
+            $cFile = dirname(__FILE__).'/../app/variables/db.php';
+            $aConf = is_file($cFile) ? include $cFile : [];
+            $aConf = is_array($aConf) ? $aConf : [];
         }
 
-        switch ($cHostName) {
-            // 개발 서버 : php74-fpm 컨테이너 → 같은 도커 네트워크(devnet)의 intranet-db 컨테이너
-            case 'dev.intranet.local' :
-                $aConf = [
-                    'master' => [ 'cHost' => 'intranet-db', 'cUser' => 'intranet', 'cPwd' => 'intranet_dev_pw', 'cDbName' => 'intranet', 'cPort' => '3306' ],
-                    'slave'  => [
-                                    [ 'cHost' => 'intranet-db', 'cUser' => 'intranet', 'cPwd' => 'intranet_dev_pw', 'cDbName' => 'intranet', 'cPort' => '3306' ],
-                        ],
-                ];
-            break;
-
-            // 실 서버 (회사별 설치 시 여기를 수정)
-            default :
-                $aConf = [
-                    'master' => [ 'cHost' => '127.0.0.1', 'cUser' => 'intranet', 'cPwd' => 'CHANGE_ME', 'cDbName' => 'intranet', 'cPort' => '3306' ],
-                    'slave'  => [
-                                    [ 'cHost' => '127.0.0.1', 'cUser' => 'intranet', 'cPwd' => 'CHANGE_ME', 'cDbName' => 'intranet', 'cPort' => '3306' ],
-                        ],
-                ];
-        }
-
-        if (isset($aConf[$type])) {
-            $dInfo = $aConf[$type];
-
-            // slave 가 여러 대면 랜덤 분산
-            if (isset($dInfo[0]) && is_array($dInfo[0])) {
-                $dInfo = $dInfo[ array_rand($dInfo) ];
-            }
-        }
-
-        return $dInfo;
+        return $aConf;
     }
 
-    // 접속 (같은 타입은 요청당 1회만 연결하고 재사용)
-    public function connection( $cType='slave' )
+    /**
+     * 접속 (요청당 1회만 연결하고 재사용)
+     */
+    public function connection()
     {
-        if (!in_array($cType, [ 'master', 'slave' ])) {
-            $cType = 'slave';
-        }
+        if (empty(self::$oConn)) {
+            $aDB = $this->getDbInfo();
 
-        if (empty(self::$$cType)) {
-            $aDB = $this->getDbInfo( $cType );
+            if (!isset($aDB['cHost'], $aDB['cUser'], $aDB['cPwd'], $aDB['cDbName'])) {
+                error_log( '[ERROR] '.__FILE__.'::'.__LINE__.'  -  app/variables/db.php 없음 또는 항목 누락' );
+                self::$cErrorMsg = 'DB 설정 없음';
+                $this->dbFail();
+                return $this;
+            }
 
-            if (is_array($aDB) && COUNT($aDB) > 0) {
-                $this->strHost = $aDB['cHost'];
+            try {
+                // mysqli 예외 모드 끄기 (PHP 8.1 부터 기본이 예외 모드 → 7.4 와 동작 통일)
+                mysqli_report(MYSQLI_REPORT_OFF);
 
-                try {
-                    // mysqli 예외 모드 끄기 (PHP 8.1 부터 기본이 예외 모드 → 7.4 와 동작 통일)
-                    mysqli_report(MYSQLI_REPORT_OFF);
+                // @ : 접속 실패 경고가 화면에 찍히면 이후 쿠키·리다이렉트 헤더가 전부 깨지므로 숨기고 로그로 남김
+                $oConn = @new mysqli( $aDB['cHost'], $aDB['cUser'], $aDB['cPwd'], $aDB['cDbName'], intval( isset($aDB['cPort']) ? $aDB['cPort'] : 3306 ) );
 
-                    // @ : 접속 실패 경고가 화면에 찍히면 이후 쿠키·리다이렉트 헤더가 전부 깨지므로 숨기고 로그로 남김
-                    $oConn = @new mysqli( $aDB['cHost'], $aDB['cUser'], $aDB['cPwd'], $aDB['cDbName'], intval($aDB['cPort']) );
-
-                    if ($oConn->connect_errno) {
-                        error_log( '[ERROR] '.__FILE__.'::'.__LINE__.'  -  DB connect fail ('.$cType.' '.$aDB['cHost'].':'.$aDB['cPort'].') : '.$oConn->connect_error );
-                        self::$cErrorMsg = 'DB 접속 실패';
-                        $this->dbFail();
-                    }
-                    else {
-                        $oConn->set_charset('utf8mb4');
-                        $oConn->query("SET time_zone = '+09:00'");
-                        self::$$cType = $oConn;
-                    }
-                } catch (Exception $e) {
-                    error_log( '[ERROR] '.__FILE__.'::'.__LINE__.'  -  '.$e->getMessage() );
+                if ($oConn->connect_errno) {
+                    error_log( '[ERROR] '.__FILE__.'::'.__LINE__.'  -  DB connect fail ('.$aDB['cHost'].') : '.$oConn->connect_error );
+                    self::$cErrorMsg = 'DB 접속 실패';
+                    $this->dbFail();
                 }
+                else {
+                    $oConn->set_charset('utf8mb4');
+                    $oConn->query("SET time_zone = '+09:00'");
+                    self::$oConn = $oConn;
+                }
+            } catch (Exception $e) {
+                error_log( '[ERROR] '.__FILE__.'::'.__LINE__.'  -  '.$e->getMessage() );
             }
         }
-
-        $this->oDB = $cType;
 
         return $this;
     }
@@ -164,11 +123,8 @@ Class MySQLiClass
      */
     public function transBegin()
     {
-        if (in_array($this->oDB, [ 'master' ])) {
-            $_this = self::${$this->oDB};
-            $_this->query( 'SET AUTOCOMMIT=0' );
-            $_this->query( 'START TRANSACTION' );
-        }
+        self::$oConn->query( 'SET AUTOCOMMIT=0' );
+        self::$oConn->query( 'START TRANSACTION' );
     }
 
     /**
@@ -176,11 +132,8 @@ Class MySQLiClass
      */
     public function transCommit()
     {
-        if (in_array($this->oDB, [ 'master' ])) {
-            $_this = self::${$this->oDB};
-            $_this->query( 'COMMIT' );
-            $this->transEnd();
-        }
+        self::$oConn->query( 'COMMIT' );
+        $this->transEnd();
     }
 
     /**
@@ -188,11 +141,8 @@ Class MySQLiClass
      */
     public function transRollback()
     {
-        if (in_array($this->oDB, [ 'master' ])) {
-            $_this = self::${$this->oDB};
-            $_this->query( 'ROLLBACK' );
-            $this->transEnd();
-        }
+        self::$oConn->query( 'ROLLBACK' );
+        $this->transEnd();
     }
 
     /**
@@ -200,24 +150,26 @@ Class MySQLiClass
      */
     public function transEnd()
     {
-        if (in_array($this->oDB, [ 'master' ])) {
-            $_this = self::${$this->oDB};
-            $_this->query( 'SET AUTOCOMMIT=1' );
-        }
+        self::$oConn->query( 'SET AUTOCOMMIT=1' );
     }
 
-    public function getInstance( $cType )
+    public function getInstance()
     {
-        return self::$$cType;
+        return self::$oConn;
     }
 
     // escape
     public function escapeString( $cString )
     {
         $aResult = '';
-        $cString = (string)$cString;   // 0 → "0"
-        if ($cString !== '') {          // 타입까지 같은지 비교 (7.4·8 동일하게 동작)
-            $_this = self::${$this->oDB};
+
+        // 반드시 문자열로 바꾼 뒤 === 로 비교
+        // PHP 7.x 에서는 0 != '' 가 false (0 == '' 로 판단) → 숫자 0 이 빈 문자열로 바뀌는 버그가 있었음
+        // (PHP 8 은 문자열 비교라 문제없음 → 7.4 서버에서만 재현)
+        $cString = (string)$cString;
+
+        if ($cString !== '') {
+            $_this = self::$oConn;
             try {
                 $aResult = mysqli_real_escape_string( $_this, $cString );
             } catch (Exception $e) {}
@@ -329,7 +281,7 @@ Class MySQLiClass
     public function query( $sQuery )
     {
         if ($sQuery != '') {
-            $_this = self::${$this->oDB};
+            $_this = self::$oConn;
 
             if (!$_this) {
                 self::$cErrorMsg = 'DB 미접속';
@@ -428,7 +380,7 @@ Class MySQLiClass
     {
         $bResult = '';
 
-        $_this = self::${$this->oDB};
+        $_this = self::$oConn;
         try {
             $bResult = $_this->insert_id;
         } catch (Exception $e) {

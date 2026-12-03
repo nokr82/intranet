@@ -31,7 +31,7 @@ Class MemberModel extends models
                 WHERE   M.`nIdx` = {$nIdx}
             ";
             try {
-                $aResult = $this->connection('slave')->getRow( $sQuery );
+                $aResult = $this->connection()->getRow( $sQuery );
             } catch (Exception $e) { }
         }
 
@@ -47,7 +47,7 @@ Class MemberModel extends models
         $aConf   = CommonClass::getConfig('site');
         $aResult = [ 'result' => false, 'msg' => '아이디 또는 비밀번호가 올바르지 않습니다.', 'nUserNo' => 0 ];
 
-        $oDB     = $this->connection('master');
+        $oDB     = $this->connection();
         $cUserId = $oDB->escapeString( $cUserId );
 
         $aMember = $oDB->getRow( "SELECT `nIdx`, `cPass`, `emUse`, `nLoginFail`, `dtLoginFail` FROM `TBL_MEMBER` WHERE `cUserId` = '{$cUserId}'" );
@@ -110,7 +110,7 @@ Class MemberModel extends models
         $aResult['cUse']     = $cUse     = isset( $aData['cUse'] ) && in_array( $aData['cUse'], [ 'Y', 'N' ], true ) ? $aData['cUse'] : '';
         $aResult['sKeyword'] = $sKeyword = isset( $aData['sKeyword'] ) && is_string( $aData['sKeyword'] ) ? trim( strip_tags( $aData['sKeyword'] ) ) : '';
 
-        $oDB = $this->connection('slave');
+        $oDB = $this->connection();
 
         $sWhere = '';
         if ($nDeptIdx > 0) { $sWhere .= " AND M.`nDeptIdx` = {$nDeptIdx} "; }
@@ -159,7 +159,7 @@ Class MemberModel extends models
      */
     public function existUserId( String $cUserId ) : bool
     {
-        return $this->connection('slave')->getCount( 'TBL_MEMBER', [ 'where' => [ 'cUserId' => $cUserId ] ] ) > 0;
+        return $this->connection()->getCount( 'TBL_MEMBER', [ 'where' => [ 'cUserId' => $cUserId ] ] ) > 0;
     }
 
     /**
@@ -167,7 +167,7 @@ Class MemberModel extends models
      */
     public function insertMember( Array $aData ) : int
     {
-        $oDB = $this->connection('master');
+        $oDB = $this->connection();
 
         if ($oDB->insert( 'TBL_MEMBER', $aData )) {
             return intval( $oDB->getLastNo() );
@@ -185,7 +185,7 @@ Class MemberModel extends models
             return false;
         }
 
-        return $this->connection('master')->update( 'TBL_MEMBER', [ 'param' => $aParam, 'where' => [ 'nIdx' => $nIdx ] ] );
+        return $this->connection()->update( 'TBL_MEMBER', [ 'param' => $aParam, 'where' => [ 'nIdx' => $nIdx ] ] );
     }
 
     /**
@@ -194,7 +194,7 @@ Class MemberModel extends models
      */
     public function countActiveAdmin( int $nExceptIdx = 0 ) : int
     {
-        $sData = $this->connection('master')->getRow( "
+        $sData = $this->connection()->getRow( "
             SELECT COUNT(1) As `nCnt` FROM `TBL_MEMBER`
             WHERE `emLevel` = 'ADMIN' AND `emUse` = 'Y' AND `nIdx` <> {$nExceptIdx}
         " );
@@ -207,7 +207,7 @@ Class MemberModel extends models
      */
     public function getPassHash( int $nIdx ) : String
     {
-        $sData = $this->connection('master')->getRow( "SELECT `cPass` FROM `TBL_MEMBER` WHERE `nIdx` = {$nIdx}" );
+        $sData = $this->connection()->getRow( "SELECT `cPass` FROM `TBL_MEMBER` WHERE `nIdx` = {$nIdx}" );
 
         return is_array($sData) ? $sData['cPass'] : '';
     }

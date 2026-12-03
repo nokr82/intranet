@@ -39,7 +39,7 @@ Class CalendarModel extends models
      */
     public function getRange( String $dtFrom, String $dtTo, Array $aMember, Array $aScope = [ 'PERSONAL', 'DEPT', 'COMPANY' ] ) : Array
     {
-        $oDB      = $this->connection('slave');
+        $oDB      = $this->connection();
         $dtFrom   = $oDB->escapeString( $dtFrom );
         $dtTo     = $oDB->escapeString( $dtTo );
         $nMemIdx  = intval( $aMember['nIdx'] );
@@ -82,7 +82,7 @@ Class CalendarModel extends models
             return '';
         }
 
-        return $this->connection('slave')->getRow( "
+        return $this->connection()->getRow( "
             SELECT * FROM `TBL_CALENDAR` WHERE `nIdx` = {$nIdx} AND `emDel` = 'N'
         " );
     }
@@ -117,7 +117,7 @@ Class CalendarModel extends models
      */
     public function insertEvent( Array $aParam ) : int
     {
-        $oDB = $this->connection('master');
+        $oDB = $this->connection();
 
         $aParam['dtDate'] = date('Y-m-d H:i:s');
 
@@ -139,7 +139,7 @@ Class CalendarModel extends models
 
         $aParam['dtUpdate'] = date('Y-m-d H:i:s');
 
-        return $this->connection('master')->update( 'TBL_CALENDAR', [ 'param' => $aParam, 'where' => [ 'nIdx' => $nIdx ] ] );
+        return $this->connection()->update( 'TBL_CALENDAR', [ 'param' => $aParam, 'where' => [ 'nIdx' => $nIdx ] ] );
     }
 
     /**

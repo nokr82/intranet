@@ -32,7 +32,7 @@ Class DeptModel extends models
         ";
 
         try {
-            return $this->connection('slave')->getAll( $sQuery );
+            return $this->connection()->getAll( $sQuery );
         } catch (Exception $e) { }
 
         return [];
@@ -47,7 +47,7 @@ Class DeptModel extends models
             return '';
         }
 
-        return $this->connection('slave')->getRow( "SELECT `nIdx`, `cName`, `nSort`, `emUse` FROM `TBL_DEPT` WHERE `nIdx` = {$nIdx}" );
+        return $this->connection()->getRow( "SELECT `nIdx`, `cName`, `nSort`, `emUse` FROM `TBL_DEPT` WHERE `nIdx` = {$nIdx}" );
     }
 
     /**
@@ -65,7 +65,7 @@ Class DeptModel extends models
      */
     public function countMember( int $nIdx ) : int
     {
-        return intval( $this->connection('master')->getCount( 'TBL_MEMBER', [ 'where' => [ 'nDeptIdx' => $nIdx, 'emUse' => 'Y' ] ] ) );
+        return intval( $this->connection()->getCount( 'TBL_MEMBER', [ 'where' => [ 'nDeptIdx' => $nIdx, 'emUse' => 'Y' ] ] ) );
     }
 
     /**
@@ -73,7 +73,7 @@ Class DeptModel extends models
      */
     public function existName( String $cName, int $nExceptIdx = 0 ) : bool
     {
-        $oDB   = $this->connection('master');
+        $oDB   = $this->connection();
         $cName = $oDB->escapeString( $cName );
 
         $sData = $oDB->getRow( "SELECT COUNT(1) As `nCnt` FROM `TBL_DEPT` WHERE `cName` = '{$cName}' AND `nIdx` <> {$nExceptIdx}" );
@@ -86,7 +86,7 @@ Class DeptModel extends models
      */
     public function insertDept( String $cName, int $nSort ) : bool
     {
-        return $this->connection('master')->insert( 'TBL_DEPT', [
+        return $this->connection()->insert( 'TBL_DEPT', [
             'cName'  => $cName,
             'nSort'  => $nSort,
             'emUse'  => 'Y',
@@ -103,7 +103,7 @@ Class DeptModel extends models
             return false;
         }
 
-        return $this->connection('master')->update( 'TBL_DEPT', [ 'param' => $aParam, 'where' => [ 'nIdx' => $nIdx ] ] );
+        return $this->connection()->update( 'TBL_DEPT', [ 'param' => $aParam, 'where' => [ 'nIdx' => $nIdx ] ] );
     }
 
 }

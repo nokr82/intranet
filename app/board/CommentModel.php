@@ -19,7 +19,7 @@ Class CommentModel extends models
     public function getList( int $nPostIdx ) : Array
     {
         try {
-            return $this->connection('slave')->getAll( "
+            return $this->connection()->getAll( "
                 SELECT    C.`nIdx`, C.`nMemberIdx`, C.`txContent`, C.`dtDate`, M.`cName`, M.`cPosition`
                 FROM      `TBL_BOARD_COMMENT` C
                 LEFT JOIN `TBL_MEMBER` M ON M.`nIdx` = C.`nMemberIdx`
@@ -40,7 +40,7 @@ Class CommentModel extends models
             return '';
         }
 
-        return $this->connection('slave')->getRow( "
+        return $this->connection()->getRow( "
             SELECT `nIdx`, `nPostIdx`, `nMemberIdx`, `emDel` FROM `TBL_BOARD_COMMENT` WHERE `nIdx` = {$nIdx}
         " );
     }
@@ -50,7 +50,7 @@ Class CommentModel extends models
      */
     public function insertComment( int $nPostIdx, int $nMemberIdx, String $cContent ) : bool
     {
-        $bResult = $this->connection('master')->insert( 'TBL_BOARD_COMMENT', [
+        $bResult = $this->connection()->insert( 'TBL_BOARD_COMMENT', [
             'nPostIdx'   => $nPostIdx,
             'nMemberIdx' => $nMemberIdx,
             'txContent'  => $cContent,
@@ -69,7 +69,7 @@ Class CommentModel extends models
      */
     public function deleteComment( int $nIdx, int $nPostIdx ) : bool
     {
-        $bResult = $this->connection('master')->update( 'TBL_BOARD_COMMENT', [ 'param' => [ 'emDel' => 'Y' ], 'where' => [ 'nIdx' => $nIdx ] ] );
+        $bResult = $this->connection()->update( 'TBL_BOARD_COMMENT', [ 'param' => [ 'emDel' => 'Y' ], 'where' => [ 'nIdx' => $nIdx ] ] );
 
         if ($bResult) {
             $this->recount( $nPostIdx );
@@ -83,7 +83,7 @@ Class CommentModel extends models
      */
     protected function recount( int $nPostIdx ) : void
     {
-        $this->connection('master')->query( "
+        $this->connection()->query( "
             UPDATE `TBL_BOARD_POST`
             SET `nCommentCnt` = (SELECT COUNT(1) FROM `TBL_BOARD_COMMENT` WHERE `nPostIdx` = {$nPostIdx} AND `emDel` = 'N')
             WHERE `nIdx` = {$nPostIdx}

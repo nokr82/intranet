@@ -36,7 +36,7 @@ Class PostModel extends models
         $aResult['sKey']     = $sKey     = isset( $aData['sKey'] ) && in_array( $aData['sKey'], [ 'title', 'content', 'name' ], true ) ? $aData['sKey'] : 'title';
         $aResult['sKeyword'] = $sKeyword = isset( $aData['sKeyword'] ) && is_string( $aData['sKeyword'] ) ? trim( strip_tags( $aData['sKeyword'] ) ) : '';
 
-        $oDB = $this->connection('slave');
+        $oDB = $this->connection();
 
         $sWhere = " AND P.`nBoardIdx` = {$nBoardIdx} AND P.`emDel` = 'N' AND P.`emNotice` = 'N' ";
 
@@ -96,7 +96,7 @@ Class PostModel extends models
     public function getNoticeList( int $nBoardIdx ) : Array
     {
         try {
-            return $this->connection('slave')->getAll( "
+            return $this->connection()->getAll( "
                 SELECT    P.`nIdx`, P.`cTitle`, P.`nHit`, P.`nCommentCnt`, P.`nFileCnt`, P.`dtDate`,
                           M.`cName`, M.`cPosition`
                 FROM      `TBL_BOARD_POST` P
@@ -124,7 +124,7 @@ Class PostModel extends models
         $sIn = implode( ',', $aBoardIdx );
 
         try {
-            return $this->connection('slave')->getAll( "
+            return $this->connection()->getAll( "
                 SELECT    P.`nIdx`, P.`cTitle`, P.`dtDate`, P.`nCommentCnt`, B.`cName` As `cBoardName`, M.`cName`
                 FROM      `TBL_BOARD_POST` P
                 JOIN      `TBL_BOARD` B ON B.`nIdx` = P.`nBoardIdx`
@@ -147,7 +147,7 @@ Class PostModel extends models
             return '';
         }
 
-        return $this->connection('slave')->getRow( "
+        return $this->connection()->getRow( "
             SELECT    P.*, M.`cName`, M.`cPosition`, D.`cName` As `cDeptName`
             FROM      `TBL_BOARD_POST` P
             LEFT JOIN `TBL_MEMBER` M ON M.`nIdx` = P.`nMemberIdx`
@@ -161,7 +161,7 @@ Class PostModel extends models
      */
     public function getPrevNext( int $nBoardIdx, int $nIdx ) : Array
     {
-        $oDB = $this->connection('slave');
+        $oDB = $this->connection();
 
         return [
             'prev' => $oDB->getRow( "SELECT `nIdx`, `cTitle` FROM `TBL_BOARD_POST` WHERE `nBoardIdx` = {$nBoardIdx} AND `emDel` = 'N' AND `nIdx` < {$nIdx} ORDER BY `nIdx` DESC LIMIT 1" ),
@@ -174,7 +174,7 @@ Class PostModel extends models
      */
     public function addHit( int $nIdx ) : void
     {
-        $this->connection('master')->query( "UPDATE `TBL_BOARD_POST` SET `nHit` = `nHit` + 1 WHERE `nIdx` = {$nIdx}" );
+        $this->connection()->query( "UPDATE `TBL_BOARD_POST` SET `nHit` = `nHit` + 1 WHERE `nIdx` = {$nIdx}" );
     }
 
     /**
@@ -182,7 +182,7 @@ Class PostModel extends models
      */
     public function insertPost( Array $aParam ) : int
     {
-        $oDB = $this->connection('master');
+        $oDB = $this->connection();
 
         $aParam['dtDate'] = date('Y-m-d H:i:s');
 
@@ -202,7 +202,7 @@ Class PostModel extends models
             return false;
         }
 
-        return $this->connection('master')->update( 'TBL_BOARD_POST', [ 'param' => $aParam, 'where' => [ 'nIdx' => $nIdx ] ] );
+        return $this->connection()->update( 'TBL_BOARD_POST', [ 'param' => $aParam, 'where' => [ 'nIdx' => $nIdx ] ] );
     }
 
     /**
@@ -222,7 +222,7 @@ Class PostModel extends models
      */
     public function getFiles( int $nPostIdx ) : Array
     {
-        return $this->connection('slave')->getAll( "
+        return $this->connection()->getAll( "
             SELECT `nIdx`, `cOrgName`, `nSize`, `nDown` FROM `TBL_BOARD_FILE` WHERE `nPostIdx` = {$nPostIdx} ORDER BY `nIdx`
         " );
     }
@@ -236,7 +236,7 @@ Class PostModel extends models
             return '';
         }
 
-        return $this->connection('slave')->getRow( "
+        return $this->connection()->getRow( "
             SELECT F.*, P.`nBoardIdx`, P.`nMemberIdx`, P.`emDel`
             FROM `TBL_BOARD_FILE` F
             JOIN `TBL_BOARD_POST` P ON P.`nIdx` = F.`nPostIdx`
@@ -249,7 +249,7 @@ Class PostModel extends models
      */
     public function insertFile( int $nPostIdx, String $cOrgName, String $cSaveName, int $nSize ) : bool
     {
-        return $this->connection('master')->insert( 'TBL_BOARD_FILE', [
+        return $this->connection()->insert( 'TBL_BOARD_FILE', [
             'nPostIdx'  => $nPostIdx,
             'cOrgName'  => $cOrgName,
             'cSaveName' => $cSaveName,
@@ -263,7 +263,7 @@ Class PostModel extends models
      */
     public function deleteFile( int $nIdx, int $nPostIdx ) : String
     {
-        $oDB   = $this->connection('master');
+        $oDB   = $this->connection();
         $aFile = $oDB->getRow( "SELECT `cSaveName` FROM `TBL_BOARD_FILE` WHERE `nIdx` = {$nIdx} AND `nPostIdx` = {$nPostIdx}" );
 
         if (!is_array($aFile)) {
@@ -280,7 +280,7 @@ Class PostModel extends models
      */
     public function addDown( int $nIdx ) : void
     {
-        $this->connection('master')->query( "UPDATE `TBL_BOARD_FILE` SET `nDown` = `nDown` + 1 WHERE `nIdx` = {$nIdx}" );
+        $this->connection()->query( "UPDATE `TBL_BOARD_FILE` SET `nDown` = `nDown` + 1 WHERE `nIdx` = {$nIdx}" );
     }
 
     /**
@@ -288,7 +288,7 @@ Class PostModel extends models
      */
     public function recountFile( int $nPostIdx ) : void
     {
-        $this->connection('master')->query( "
+        $this->connection()->query( "
             UPDATE `TBL_BOARD_POST`
             SET `nFileCnt` = (SELECT COUNT(1) FROM `TBL_BOARD_FILE` WHERE `nPostIdx` = {$nPostIdx})
             WHERE `nIdx` = {$nPostIdx}

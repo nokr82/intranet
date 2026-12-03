@@ -466,6 +466,11 @@ Class AdminController extends BaseController
     {
         $aAllow = [ IMAGETYPE_PNG => 'png', IMAGETYPE_JPEG => 'jpg', IMAGETYPE_GIF => 'gif', IMAGETYPE_WEBP => 'webp' ];
 
+        // 파비콘은 ico 도 허용
+        if ($cPrefix == 'favicon') {
+            $aAllow[ IMAGETYPE_ICO ] = 'ico';
+        }
+
         if ($aFile['error'] != UPLOAD_ERR_OK || !is_uploaded_file($aFile['tmp_name'])) {
             return [ 'result' => false, 'msg' => '파일 업로드에 실패했습니다.' ];
         }
@@ -476,7 +481,7 @@ Class AdminController extends BaseController
 
         $aInfo = @getimagesize( $aFile['tmp_name'] );
         if ($aInfo === false || !isset($aAllow[ $aInfo[2] ])) {
-            return [ 'result' => false, 'msg' => 'png, jpg, gif, webp 이미지만 올릴 수 있습니다.' ];
+            return [ 'result' => false, 'msg' => implode(', ', array_unique($aAllow)).' 이미지만 올릴 수 있습니다.' ];
         }
 
         if (!is_dir($this->cLogoDir)) {

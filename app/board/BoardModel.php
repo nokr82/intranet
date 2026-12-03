@@ -27,7 +27,7 @@ Class BoardModel extends models
             return '';
         }
 
-        return $this->connection('slave')->getRow( "
+        return $this->connection()->getRow( "
             SELECT B.*, D.`cName` As `cDeptName`
             FROM `TBL_BOARD` B
             LEFT JOIN `TBL_DEPT` D ON D.`nIdx` = B.`nDeptIdx`
@@ -41,7 +41,7 @@ Class BoardModel extends models
     public function getAllList() : Array
     {
         try {
-            return $this->connection('slave')->getAll( "
+            return $this->connection()->getAll( "
                 SELECT    B.*, D.`cName` As `cDeptName`,
                           (SELECT COUNT(1) FROM `TBL_BOARD_POST` P WHERE P.`nBoardIdx` = B.`nIdx` AND P.`emDel` = 'N') As `nPostCnt`
                 FROM      `TBL_BOARD` B
@@ -66,7 +66,7 @@ Class BoardModel extends models
         }
 
         try {
-            return $this->connection('slave')->getAll( "
+            return $this->connection()->getAll( "
                 SELECT `nIdx`, `cName`, `nDeptIdx`, `emWriteLevel`
                 FROM `TBL_BOARD` B
                 WHERE {$sWhere}
@@ -112,7 +112,7 @@ Class BoardModel extends models
     {
         $aParam['dtDate'] = date('Y-m-d H:i:s');
 
-        return $this->connection('master')->insert( 'TBL_BOARD', $aParam );
+        return $this->connection()->insert( 'TBL_BOARD', $aParam );
     }
 
     /**
@@ -124,7 +124,7 @@ Class BoardModel extends models
             return false;
         }
 
-        return $this->connection('master')->update( 'TBL_BOARD', [ 'param' => $aParam, 'where' => [ 'nIdx' => $nIdx ] ] );
+        return $this->connection()->update( 'TBL_BOARD', [ 'param' => $aParam, 'where' => [ 'nIdx' => $nIdx ] ] );
     }
 
 }

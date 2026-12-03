@@ -1,5 +1,12 @@
 -- =====================================================================
--- 인트라넷 DB 스키마 (회원·부서·회사 설정)
+-- 인트라넷 DB 전체 (이 파일 하나로 설치)
+--   회원·부서·회사 설정 / 게시판 / 캘린더 / 메신저 + 초기 데이터
+--
+-- 실행 : 미리 만든 DB 를 지정해서 실행 (DB 이름은 설치마다 다를 수 있어 파일 안에 적지 않음)
+--   mariadb -u root -p intranet < sql/schema.sql
+--   docker exec -i intranet-db mariadb -uroot -p비밀번호 intranet < sql/schema.sql
+--
+-- 여러 번 실행해도 안전 : 테이블은 IF NOT EXISTS, 초기 데이터는 없을 때만 넣음
 -- MySQL 5.7+ / MariaDB 10.3+ , utf8mb4
 -- 명명 규칙 : 테이블 TBL_ , 컬럼 접두어 n(정수) c(문자) tx(긴글) em(enum) dt(일시)
 -- =====================================================================
@@ -7,8 +14,9 @@
 -- 한글 깨짐 방지 : mysql 콘솔로 실행할 때 접속 문자셋을 utf8mb4 로 맞춤
 SET NAMES utf8mb4;
 
-CREATE DATABASE IF NOT EXISTS `intranet` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-USE `intranet`;
+-- =====================================================================
+-- 회원 · 부서 · 회사 설정
+-- =====================================================================
 
 -- 부서
 CREATE TABLE IF NOT EXISTS `TBL_DEPT` (
@@ -49,6 +57,10 @@ CREATE TABLE IF NOT EXISTS `TBL_SETTING` (
     `dtUpdate`  DATETIME    NOT NULL  COMMENT '수정일',
     PRIMARY KEY (`cKey`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='회사 설정';
+
+-- =====================================================================
+-- 게시판
+-- =====================================================================
 
 -- 게시판 (관리자가 만듦)
 CREATE TABLE IF NOT EXISTS `TBL_BOARD` (
@@ -109,6 +121,10 @@ CREATE TABLE IF NOT EXISTS `TBL_BOARD_COMMENT` (
     KEY `idx_nPostIdx` (`nPostIdx`, `emDel`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='게시글 댓글';
 
+-- =====================================================================
+-- 캘린더
+-- =====================================================================
+
 -- 캘린더 일정
 CREATE TABLE IF NOT EXISTS `TBL_CALENDAR` (
     `nIdx`        INT UNSIGNED  NOT NULL AUTO_INCREMENT,
@@ -129,6 +145,10 @@ CREATE TABLE IF NOT EXISTS `TBL_CALENDAR` (
     KEY `idx_scope` (`emScope`, `nDeptIdx`),
     KEY `idx_nMemberIdx` (`nMemberIdx`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='캘린더 일정';
+
+-- =====================================================================
+-- 메신저
+-- =====================================================================
 
 -- 대화방
 CREATE TABLE IF NOT EXISTS `TBL_CHAT_ROOM` (
@@ -171,10 +191,10 @@ CREATE TABLE IF NOT EXISTS `TBL_CHAT_MSG` (
     KEY `idx_room` (`nRoomIdx`, `nIdx`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='메신저 메시지';
 
--- ---------------------------------------------------------------------
+-- =====================================================================
 -- 초기 데이터
 -- 관리자 : admin / admin1234!  ← 첫 로그인 시 비밀번호 변경 화면이 강제로 뜸
--- ---------------------------------------------------------------------
+-- =====================================================================
 INSERT IGNORE INTO `TBL_DEPT` (`nIdx`, `cName`, `nSort`, `dtDate`) VALUES (1, '관리부', 1, NOW());
 
 INSERT IGNORE INTO `TBL_MEMBER` (`cUserId`, `cPass`, `cName`, `nDeptIdx`, `cPosition`, `emLevel`, `dtDate`)

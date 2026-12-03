@@ -40,7 +40,7 @@ $cMainColor = preg_match('/^#[0-9a-fA-F]{6}$/', $setting['cMainColor']) ? $setti
                         <?php if ($setting['cFaviconFile'] != '') { ?>
                         <div class="mb-2"><img src="/upload/logo/<?= rawurlencode($setting['cFaviconFile']) ?>" alt="현재 파비콘" style="width:32px;height:32px;"></div>
                         <?php } ?>
-                        <input type="file" id="cFaviconFile" name="cFaviconFile" class="form-control-file" accept=".png,.jpg,.jpeg,.gif,.webp">
+                        <input type="file" id="cFaviconFile" name="cFaviconFile" class="form-control-file" accept=".ico,.png,.jpg,.jpeg,.gif,.webp">
                         <small class="form-text text-muted">정사각형 png 권장 (64×64)</small>
                     </div>
 

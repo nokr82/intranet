@@ -28,7 +28,7 @@ Class ChatModel extends models
     public function getRoomList( int $nMemberIdx ) : Array
     {
         try {
-            $aRows = $this->connection('slave')->getAll( "
+            $aRows = $this->connection()->getAll( "
                 SELECT    R.`nIdx`, R.`emType`, R.`cName`, R.`nLastMsgIdx`, R.`dtLastMsg`,
                           CM.`nLastReadIdx`,
                           LM.`emType` As `emLastType`, LM.`txContent` As `cLastContent`, LM.`cOrgName` As `cLastFile`,
@@ -61,7 +61,7 @@ Class ChatModel extends models
      */
     public function getDirectName( int $nRoomIdx, int $nMemberIdx ) : String
     {
-        $aRow = $this->connection('slave')->getRow( "
+        $aRow = $this->connection()->getRow( "
             SELECT M.`cName`, M.`cPosition`, M.`emUse`
             FROM `TBL_CHAT_MEMBER` CM JOIN `TBL_MEMBER` M ON M.`nIdx` = CM.`nMemberIdx`
             WHERE CM.`nRoomIdx` = {$nRoomIdx} AND CM.`nMemberIdx` <> {$nMemberIdx}
@@ -85,7 +85,7 @@ Class ChatModel extends models
             return '';
         }
 
-        $aRoom = $this->connection('slave')->getRow( "
+        $aRoom = $this->connection()->getRow( "
             SELECT R.*, CM.`nLastReadIdx`, CM.`emLeave`
             FROM `TBL_CHAT_ROOM` R
             JOIN `TBL_CHAT_MEMBER` CM ON CM.`nRoomIdx` = R.`nIdx` AND CM.`nMemberIdx` = {$nMemberIdx}
@@ -108,7 +108,7 @@ Class ChatModel extends models
      */
     public function getRoomMembers( int $nRoomIdx ) : Array
     {
-        return $this->connection('slave')->getAll( "
+        return $this->connection()->getAll( "
             SELECT    CM.`nMemberIdx`, CM.`nLastReadIdx`, CM.`emLeave`, M.`cName`, M.`cPosition`, D.`cName` As `cDeptName`
             FROM      `TBL_CHAT_MEMBER` CM
             JOIN      `TBL_MEMBER` M ON M.`nIdx` = CM.`nMemberIdx`
@@ -125,7 +125,7 @@ Class ChatModel extends models
     public function getOrCreateDirect( int $nMe, int $nOther ) : int
     {
         $cKey = min($nMe, $nOther).'_'.max($nMe, $nOther);
-        $oDB  = $this->connection('master');
+        $oDB  = $this->connection();
 
         $aRoom = $oDB->getRow( "SELECT `nIdx` FROM `TBL_CHAT_ROOM` WHERE `cDirectKey` = '{$cKey}'" );
         if (is_array($aRoom)) {
@@ -162,7 +162,7 @@ Class ChatModel extends models
      */
     public function createGroup( int $nMe, String $cName, Array $aMemberIdx ) : int
     {
-        $oDB = $this->connection('master');
+        $oDB = $this->connection();
         $oDB->transBegin();
 
         $bOk = $oDB->insert( 'TBL_CHAT_ROOM', [
@@ -203,7 +203,7 @@ Class ChatModel extends models
             ON DUPLICATE KEY UPDATE `emLeave` = 'N', `nLastReadIdx` = GREATEST(`nLastReadIdx`, VALUES(`nLastReadIdx`)), `dtJoin` = NOW()
         ";
 
-        return $this->connection('master')->query( $sQuery ) !== false;
+        return $this->connection()->query( $sQuery ) !== false;
     }
 
     /**
@@ -211,7 +211,7 @@ Class ChatModel extends models
      */
     public function leaveRoom( int $nRoomIdx, int $nMemberIdx ) : bool
     {
-        return $this->connection('master')->update( 'TBL_CHAT_MEMBER', [ 'param' => [ 'emLeave' => 'Y' ], 'where' => [ 'nRoomIdx' => $nRoomIdx, 'nMemberIdx' => $nMemberIdx ] ] );
+        return $this->connection()->update( 'TBL_CHAT_MEMBER', [ 'param' => [ 'emLeave' => 'Y' ], 'where' => [ 'nRoomIdx' => $nRoomIdx, 'nMemberIdx' => $nMemberIdx ] ] );
     }
 
     /**
@@ -219,7 +219,7 @@ Class ChatModel extends models
      */
     public function renameRoom( int $nRoomIdx, String $cName ) : bool
     {
-        return $this->connection('master')->update( 'TBL_CHAT_ROOM', [ 'param' => [ 'cName' => $cName ], 'where' => [ 'nIdx' => $nRoomIdx ] ] );
+        return $this->connection()->update( 'TBL_CHAT_ROOM', [ 'param' => [ 'cName' => $cName ], 'where' => [ 'nIdx' => $nRoomIdx ] ] );
     }
 
     /* =====================================================================
@@ -233,7 +233,7 @@ Class ChatModel extends models
      */
     public function addMessage( int $nRoomIdx, int $nMemberIdx, String $emType, String $cContent, Array $aFile = [] ) : int
     {
-        $oDB = $this->connection('master');
+        $oDB = $this->connection();
 
         $bOk = $oDB->insert( 'TBL_CHAT_MSG', [
             'nRoomIdx'   => $nRoomIdx,
@@ -275,7 +275,7 @@ Class ChatModel extends models
      */
     public function getMessagesAfter( int $nRoomIdx, int $nAfterIdx, int $nLimit = 100 ) : Array
     {
-        return $this->connection('slave')->getAll( "
+        return $this->connection()->getAll( "
             SELECT    G.`nIdx`, G.`nMemberIdx`, G.`emType`, G.`txContent`, G.`cOrgName`, G.`nSize`, G.`dtDate`,
                       M.`cName`, M.`cPosition`
             FROM      `TBL_CHAT_MSG` G
@@ -294,7 +294,7 @@ Class ChatModel extends models
     {
         $sBefore = $nBeforeIdx > 0 ? " AND G.`nIdx` < {$nBeforeIdx} " : '';
 
-        $aRows = $this->connection('slave')->getAll( "
+        $aRows = $this->connection()->getAll( "
             SELECT    G.`nIdx`, G.`nMemberIdx`, G.`emType`, G.`txContent`, G.`cOrgName`, G.`nSize`, G.`dtDate`,
                       M.`cName`, M.`cPosition`
             FROM      `TBL_CHAT_MSG` G
@@ -317,7 +317,7 @@ Class ChatModel extends models
             return '';
         }
 
-        return $this->connection('slave')->getRow( "SELECT * FROM `TBL_CHAT_MSG` WHERE `nIdx` = {$nIdx}" );
+        return $this->connection()->getRow( "SELECT * FROM `TBL_CHAT_MSG` WHERE `nIdx` = {$nIdx}" );
     }
 
     /**
@@ -329,7 +329,7 @@ Class ChatModel extends models
             return;
         }
 
-        $this->connection('master')->query( "
+        $this->connection()->query( "
             UPDATE `TBL_CHAT_MEMBER` SET `nLastReadIdx` = GREATEST(`nLastReadIdx`, {$nMsgIdx})
             WHERE `nRoomIdx` = {$nRoomIdx} AND `nMemberIdx` = {$nMemberIdx}
         " );
@@ -340,7 +340,7 @@ Class ChatModel extends models
      */
     public function getUnreadTotal( int $nMemberIdx ) : int
     {
-        $aRow = $this->connection('slave')->getRow( "
+        $aRow = $this->connection()->getRow( "
             SELECT COUNT(1) As `nCnt`
             FROM `TBL_CHAT_MEMBER` CM
             JOIN `TBL_CHAT_MSG` M ON M.`nRoomIdx` = CM.`nRoomIdx` AND M.`nIdx` > CM.`nLastReadIdx`
@@ -356,7 +356,7 @@ Class ChatModel extends models
      */
     public function getMemberList( int $nMe ) : Array
     {
-        return $this->connection('slave')->getAll( "
+        return $this->connection()->getAll( "
             SELECT    M.`nIdx`, M.`cName`, M.`cPosition`, D.`cName` As `cDeptName`
             FROM      `TBL_MEMBER` M
             LEFT JOIN `TBL_DEPT` D ON D.`nIdx` = M.`nDeptIdx`
@@ -377,7 +377,7 @@ Class ChatModel extends models
             return [];
         }
 
-        $aRows = $this->connection('slave')->getAll( "
+        $aRows = $this->connection()->getAll( "
             SELECT `nIdx` FROM `TBL_MEMBER` WHERE `emUse` = 'Y' AND `nIdx` IN (".implode( ',', $aIdx ).")
         " );
 
