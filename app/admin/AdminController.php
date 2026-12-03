@@ -278,7 +278,7 @@ Class AdminController extends BaseController
             CommonClass::alertMove( '없는 사용자입니다.', '/admin/member' );
         }
 
-        $cTempPass = CommonClass::makeTempPass();
+        $cTempPass = 'test1234';
 
         if (!$this->oMemberModel->setPassword( $nIdx, $cTempPass, 'Y' )) {
             CommonClass::alertMove('비밀번호 초기화에 실패했습니다.');
