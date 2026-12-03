@@ -12,4 +12,33 @@
         }
     });
 
+    /**
+     * 상단 메신저 안 읽음 배지
+     * - 보고 있을 때 10초, 다른 탭일 때 30초마다 확인
+     * - 배지 요소가 있는 화면(로그인 후 레이아웃)에서만 동작
+     */
+    var $badge = $('#chatUnreadBadge');
+    if ($badge.length) {
+        var cBaseTitle = document.title;
+        var oTimer = null;
+
+        var checkUnread = function () {
+            clearTimeout(oTimer);
+            $.getJSON('/chat/unreadCount').done(function (oRes) {
+                if (!oRes || !oRes.result) { return; }
+                var n = parseInt(oRes.nCnt, 10) || 0;
+                $badge.text(n > 99 ? '99+' : n).toggle(n > 0);
+                // 브라우저 탭 제목에도 표시 → 다른 탭에 있어도 새 메시지를 알 수 있음
+                document.title = (n > 0 ? '(' + (n > 99 ? '99+' : n) + ') ' : '') + cBaseTitle;
+            }).always(function () {
+                oTimer = setTimeout(checkUnread, document.visibilityState === 'visible' ? 10000 : 30000);
+            });
+        };
+
+        checkUnread();
+        document.addEventListener('visibilitychange', function () {
+            if (document.visibilityState === 'visible') { checkUnread(); }
+        });
+    }
+
 })(jQuery);

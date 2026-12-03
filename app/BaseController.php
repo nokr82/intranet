@@ -50,8 +50,13 @@ Class BaseController extends TplViewClass
                 $this->viewClass->__setShareData( [ 'member' => $aMember ] );
 
                 // 왼쪽 메뉴에 보여줄 게시판 (읽기 권한 있는 것만)
-                $oBoardModel = new BoardModel();
-                $this->viewClass->__setShareData( [ 'aBoardMenu' => $oBoardModel->getReadableList( $aMember ) ] );
+                // ajax(메신저 폴링 등)는 화면을 그리지 않으므로 생략 → 2~3초마다 오는 요청의 쿼리 수 줄이기
+                $aBoardMenu = [];
+                if (!CommonClass::checkAjax()) {
+                    $oBoardModel = new BoardModel();
+                    $aBoardMenu  = $oBoardModel->getReadableList( $aMember );
+                }
+                $this->viewClass->__setShareData( [ 'aBoardMenu' => $aBoardMenu ] );
 
                 // 임시 비밀번호 상태면 비밀번호 변경 화면 외에는 못 쓰게 함
                 if ($aMember['emPassChange'] == 'Y') {

@@ -1,7 +1,7 @@
 <?php
 /**
  * 대시보드
- * 사용 변수 : $aRecentNotice, $aRecentPost, $aTodayEvent, $aScopeColor
+ * 사용 변수 : $aRecentNotice, $aRecentPost, $aTodayEvent, $aScopeColor, $aUnreadRoom
  */
 use App\func\CommonClass As C;
 
@@ -75,8 +75,24 @@ $fnPostList = function ($aRows, $cEmpty) {
     </div>
     <div class="col-lg-6">
         <div class="card card-outline card-main">
-            <div class="card-header"><h3 class="card-title"><i class="far fa-comments mr-1"></i> 안 읽은 메시지</h3></div>
-            <div class="card-body text-muted small">메신저 단계에서 연결됩니다.</div>
+            <div class="card-header">
+                <h3 class="card-title"><i class="far fa-comments mr-1"></i> 안 읽은 메시지</h3>
+                <div class="card-tools"><a href="/chat" class="small">메신저</a></div>
+            </div>
+            <?php if (COUNT($aUnreadRoom) == 0) { ?>
+                <div class="card-body text-muted small">안 읽은 메시지가 없습니다.</div>
+            <?php } else { ?>
+            <ul class="list-group list-group-flush small">
+                <?php foreach ($aUnreadRoom As $aRoom) { ?>
+                <li class="list-group-item px-3 py-2 d-flex align-items-center">
+                    <a href="/chat?nRoomIdx=<?= intval($aRoom['nIdx']) ?>" class="text-dark text-truncate mr-2">
+                        <b><?= C::h($aRoom['cName'] != '' ? $aRoom['cName'] : '그룹 대화') ?></b>
+                    </a>
+                    <span class="badge badge-danger ml-auto"><?= intval($aRoom['nUnread']) > 99 ? '99+' : intval($aRoom['nUnread']) ?></span>
+                </li>
+                <?php } ?>
+            </ul>
+            <?php } ?>
         </div>
     </div>
 </div>

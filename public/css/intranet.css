@@ -71,3 +71,29 @@ body {
 .fc .fc-day-sat .fc-col-header-cell-cushion, .fc .fc-day-sat .fc-daygrid-day-number { color: #2563eb; }
 .fc .fc-daygrid-day-number, .fc .fc-col-header-cell-cushion { color: inherit; text-decoration: none; }
 .fc .fc-toolbar-title { font-size: 1.3rem; }
+
+/* 메신저 */
+.chat-wrap { height: calc(100vh - 200px); min-height: 460px; }
+.chat-wrap > div { height: 100%; }
+.chat-room-scroll { overflow-y: auto; }
+.chat-room-item { cursor: pointer; padding: .6rem .9rem; }
+.chat-room-item.active-room { background-color: rgba(0, 0, 0, .06); border-left: 3px solid var(--main-color); }
+.chat-msg-scroll { overflow-y: auto; background: #f4f6f9; flex: 1 1 auto; min-height: 0; }
+.chat-date { text-align: center; margin: 14px 0 8px; }
+.chat-date span, .chat-system span { display: inline-block; background: rgba(0, 0, 0, .08); color: #555; font-size: .75rem; padding: 2px 10px; border-radius: 10px; }
+.chat-system { text-align: center; margin: 6px 0; }
+.chat-row { display: flex; margin: 6px 0; }
+.chat-row.mine { justify-content: flex-end; }
+.chat-box { max-width: 75%; }
+.chat-name { font-size: .75rem; color: #555; margin: 0 0 2px 2px; }
+.chat-bubble { background: #fff; border-radius: 12px; padding: 7px 11px; white-space: pre-wrap; word-break: break-word; box-shadow: 0 1px 1px rgba(0, 0, 0, .06); }
+.chat-row.mine .chat-bubble { background: #fff3c4; }
+.chat-bubble-img { padding: 3px; background: transparent !important; box-shadow: none; }
+.chat-bubble-img img { max-width: 240px; max-height: 240px; border-radius: 8px; display: block; }
+.chat-file { color: inherit; display: inline-flex; align-items: center; }
+.chat-meta { font-size: .68rem; color: #888; margin: 0 5px; white-space: nowrap; display: flex; flex-direction: column; align-items: flex-end; }
+.chat-row:not(.mine) .chat-meta { align-items: flex-start; }
+.chat-unread { color: var(--main-color); font-weight: 700; }
+#msgInput { resize: none; max-height: 120px; }
+@media (max-width: 767.98px) { .chat-wrap { height: auto; } .chat-wrap > div { height: 70vh; } }
+#roomTitle { float: none; display: block; margin: 0; }
