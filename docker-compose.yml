@@ -1,7 +1,7 @@
 # =====================================================================
 # 인트라넷 실행 (docker compose up -d)
 #   app : nginx + PHP + 소스      → http://서버주소:HTTP_PORT
-#   db  : MariaDB (외부 포트 없음, app 에서만 접속)
+#   db  : MariaDB (서버 안 127.0.0.1:DB_PUBLISH_PORT 로만 열림, Workbench 는 SSH 터널)
 #
 # 보존 데이터는 전부 ./data 아래 → 백업은 이 폴더만 복사
 #   data/db      DB 파일
@@ -47,6 +47,9 @@ services:
       MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?.env 파일에 DB_ROOT_PASSWORD 를 정하세요}
       TZ: Asia/Seoul
     command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    ports:
+      # Workbench 등 DB 도구용 : 서버 안(127.0.0.1)에만 열림 → 외부 접속 불가, SSH 터널로만 접속
+      - "127.0.0.1:${DB_PUBLISH_PORT:-3307}:3306"
     volumes:
       - ./data/db:/var/lib/mysql
     healthcheck:
