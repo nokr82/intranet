@@ -61,3 +61,13 @@ body {
 .post-content table { border-collapse: collapse; }
 .post-content table td, .post-content table th { border: 1px solid #dee2e6; padding: 4px 8px; }
 .note-editor .note-editable { line-height: 1.7; }
+
+/* 캘린더 */
+.scope-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+.fc .fc-button-primary { background-color: var(--main-color); border-color: var(--main-color); }
+.fc .fc-button-primary:not(:disabled).fc-button-active,
+.fc .fc-button-primary:not(:disabled):active { filter: brightness(0.85); background-color: var(--main-color); border-color: var(--main-color); }
+.fc .fc-day-sun .fc-col-header-cell-cushion, .fc .fc-day-sun .fc-daygrid-day-number { color: #dc2626; }
+.fc .fc-day-sat .fc-col-header-cell-cushion, .fc .fc-day-sat .fc-daygrid-day-number { color: #2563eb; }
+.fc .fc-daygrid-day-number, .fc .fc-col-header-cell-cushion { color: inherit; text-decoration: none; }
+.fc .fc-toolbar-title { font-size: 1.3rem; }

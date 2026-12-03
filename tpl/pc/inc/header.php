@@ -15,7 +15,7 @@ $cPageTitle   = isset($cPageTitle) && is_string($cPageTitle) ? $cPageTitle : '';
 // 메뉴 정의 : [ 메뉴키, 주소, 아이콘, 이름, 준비중 여부 ]
 $aMenuList = [
     [ 'chat',     '/chat',      'fa-comments',       '메신저',   true  ],
-    [ 'calendar', '/calendar',  'fa-calendar-alt',   '캘린더',   true  ],
+    [ 'calendar', '/calendar',  'fa-calendar-alt',   '캘린더',   false ],
 ];
 $bAdmin = is_array($member) && $member['emLevel'] == 'ADMIN';
 
@@ -47,7 +47,7 @@ $bBoardOpen   = $cMenu == 'board';
     <?php foreach ((isset($aPageCss) && is_array($aPageCss) ? $aPageCss : []) As $cCss) { ?>
     <link rel="stylesheet" href="<?= C::h($cCss) ?>">
     <?php } ?>
-    <link rel="stylesheet" href="/css/intranet.css?v=2">
+    <link rel="stylesheet" href="/css/intranet.css?v=3">
     <!-- 회사 대표색 (관리자 > 회사 설정) -->
     <style>:root { --main-color: <?= $cMainColor ?>; }</style>
 </head>

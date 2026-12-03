@@ -1,7 +1,7 @@
 <?php
 /**
  * 대시보드
- * 사용 변수 : $aRecentNotice, $aRecentPost
+ * 사용 변수 : $aRecentNotice, $aRecentPost, $aTodayEvent, $aScopeColor
  */
 use App\func\CommonClass As C;
 
@@ -50,8 +50,27 @@ $fnPostList = function ($aRows, $cEmpty) {
 <div class="row">
     <div class="col-lg-6">
         <div class="card card-outline card-main">
-            <div class="card-header"><h3 class="card-title"><i class="far fa-calendar-alt mr-1"></i> 오늘 일정</h3></div>
-            <div class="card-body text-muted small">캘린더 단계에서 연결됩니다.</div>
+            <div class="card-header">
+                <h3 class="card-title"><i class="far fa-calendar-alt mr-1"></i> 오늘 일정</h3>
+                <div class="card-tools"><a href="/calendar" class="small">캘린더</a></div>
+            </div>
+            <?php if (COUNT($aTodayEvent) == 0) { ?>
+                <div class="card-body text-muted small">오늘 일정이 없습니다.</div>
+            <?php } else { ?>
+            <ul class="list-group list-group-flush small">
+                <?php foreach ($aTodayEvent As $aEv) {
+                    $cColor = $aEv['cColor'] != '' ? $aEv['cColor'] : $aScopeColor[ $aEv['emScope'] ];
+                    // 종일이거나 여러 날 걸친 일정은 '종일', 오늘 안에 있는 일정은 시간 표시
+                    $cTime  = ($aEv['emAllDay'] == 'Y' || substr($aEv['dtStart'], 0, 10) != date('Y-m-d')) ? '종일' : substr($aEv['dtStart'], 11, 5);
+                ?>
+                <li class="list-group-item px-3 py-2 d-flex align-items-center">
+                    <span class="scope-dot" style="background:<?= C::h($cColor) ?>;"></span>
+                    <span class="text-muted mr-2 text-nowrap" style="width:36px;"><?= $cTime ?></span>
+                    <span class="text-truncate"><?= C::h($aEv['cTitle']) ?></span>
+                </li>
+                <?php } ?>
+            </ul>
+            <?php } ?>
         </div>
     </div>
     <div class="col-lg-6">
