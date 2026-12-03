@@ -6,6 +6,7 @@ use App\func\CommonClass;
 use App\admin\SettingModel;
 use App\admin\DeptModel;
 use App\member\MemberModel;
+use App\board\BoardModel;
 
 /**
  * 관리자
@@ -17,12 +18,16 @@ use App\member\MemberModel;
  *   /admin/memberPassReset  임시 비밀번호 발급 (POST)
  *   /admin/dept             부서 목록·등록·수정
  *   /admin/deptProc         부서 저장 (POST)
+ *   /admin/board            게시판 목록
+ *   /admin/boardForm        게시판 등록·수정 화면 (?nIdx= 있으면 수정)
+ *   /admin/boardProc        게시판 저장 (POST)
  */
 Class AdminController extends BaseController
 {
     protected $oSettingModel;
     protected $oMemberModel;
     protected $oDeptModel;
+    protected $oBoardModel;
 
     // 로고 저장 폴더 (웹에서 바로 보여야 하므로 public 안)
     protected $cLogoDir = __DIR__.'/../../public/upload/logo/';
@@ -36,6 +41,7 @@ Class AdminController extends BaseController
         $this->oSettingModel = new SettingModel();
         $this->oMemberModel  = new MemberModel();
         $this->oDeptModel    = new DeptModel();
+        $this->oBoardModel   = new BoardModel();
     }
 
     public function index()
@@ -349,6 +355,105 @@ Class AdminController extends BaseController
         }
 
         CommonClass::alertMove( '저장되었습니다.', '/admin/dept' );
+    }
+
+    /* =====================================================================
+     * 게시판 관리
+     * ===================================================================== */
+
+    /**
+     * 게시판 목록
+     */
+    public function board()
+    {
+        $this->layout( 'pc/admin/board_list', [
+            'cPageTitle' => '게시판 관리',
+            'aBoardList' => $this->oBoardModel->getAllList(),
+        ] );
+    }
+
+    /**
+     * 게시판 등록·수정 화면
+     */
+    public function boardForm()
+    {
+        $nIdx   = intval( CommonClass::getRequest('nIdx') );
+        $aBoard = [];
+
+        if ($nIdx > 0) {
+            $aBoard = $this->oBoardModel->getBoard( $nIdx );
+            if (!is_array($aBoard)) {
+                CommonClass::alertMove( '없는 게시판입니다.', '/admin/board' );
+            }
+        }
+
+        $this->layout( 'pc/admin/board_form', [
+            'cPageTitle' => $nIdx > 0 ? '게시판 수정' : '게시판 만들기',
+            'aBoard'     => $aBoard,
+            'aDeptList'  => $this->oDeptModel->getList( true ),
+        ] );
+    }
+
+    /**
+     * 게시판 저장
+     * - 삭제 기능 없음 : 글이 딸려 있으므로 '사용 안 함'으로 숨김
+     */
+    public function boardProc()
+    {
+        $this->checkPost();
+
+        $nIdx = intval( CommonClass::getRequest('nIdx') );
+
+        $aIn = [];
+        foreach ([ 'cName', 'cDesc', 'emWriteLevel', 'emComment', 'emFile', 'emUse' ] As $cKey) {
+            $vVal = CommonClass::getRequest($cKey);
+            $aIn[$cKey] = is_string($vVal) ? trim($vVal) : '';
+        }
+        $nDeptIdx = intval( CommonClass::getRequest('nDeptIdx') );
+        $nSort    = intval( CommonClass::getRequest('nSort') );
+
+        if ($aIn['cName'] === '' || mb_strlen($aIn['cName']) > 50) {
+            CommonClass::alertMove('게시판 이름은 1~50자로 입력해 주세요.');
+        }
+        if (mb_strlen($aIn['cDesc']) > 200) {
+            CommonClass::alertMove('설명은 200자 이하로 입력해 주세요.');
+        }
+        if ($nDeptIdx > 0 && !$this->oDeptModel->isUseDept( $nDeptIdx )) {
+            CommonClass::alertMove('공개 범위의 부서가 올바르지 않습니다.');
+        }
+        if (!in_array($aIn['emWriteLevel'], [ 'ALL', 'ADMIN' ], true)
+            || !in_array($aIn['emComment'], [ 'Y', 'N' ], true)
+            || !in_array($aIn['emFile'], [ 'Y', 'N' ], true)
+            || !in_array($aIn['emUse'], [ 'Y', 'N' ], true)) {
+            CommonClass::alertMove('설정 값이 올바르지 않습니다.');
+        }
+
+        $aParam = [
+            'cName'        => $aIn['cName'],
+            'cDesc'        => $aIn['cDesc'],
+            'nDeptIdx'     => $nDeptIdx,
+            'emWriteLevel' => $aIn['emWriteLevel'],
+            'emComment'    => $aIn['emComment'],
+            'emFile'       => $aIn['emFile'],
+            'nSort'        => $nSort,
+            'emUse'        => $aIn['emUse'],
+        ];
+
+        if ($nIdx > 0) {
+            if (!is_array( $this->oBoardModel->getBoard( $nIdx ) )) {
+                CommonClass::alertMove( '없는 게시판입니다.', '/admin/board' );
+            }
+            $bResult = $this->oBoardModel->updateBoard( $nIdx, $aParam );
+        }
+        else {
+            $bResult = $this->oBoardModel->insertBoard( $aParam );
+        }
+
+        if (!$bResult) {
+            CommonClass::alertMove('저장에 실패했습니다.');
+        }
+
+        CommonClass::alertMove( '저장되었습니다.', '/admin/board' );
     }
 
     /**

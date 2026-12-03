@@ -262,6 +262,74 @@ Class CommonClass
     }
 
     /**
+     * 에디터 HTML 정제 (XSS 차단)
+     * - 허용 목록 방식 : 아래에 적은 태그·속성·CSS 만 남기고 나머지(script, onerror, javascript: 등)는 모두 제거
+     * - HTMLPurifier 미설치 시 : 태그를 전부 글자로 바꿔 저장 (안전하지만 서식은 사라짐)
+     *   설치 : composer require ezyang/htmlpurifier:^4.17
+     */
+    public static function purifyHtml( String $cHtml ) : String
+    {
+        if (!class_exists('HTMLPurifier')) {
+            return nl2br( self::h( strip_tags( $cHtml ) ) );
+        }
+
+        static $oPurifier = null;
+
+        if ($oPurifier === null) {
+            $oConfig = \HTMLPurifier_Config::createDefault();
+            $oConfig->set('Core.Encoding', 'UTF-8');
+            $oConfig->set('HTML.Doctype', 'HTML 4.01 Transitional');
+            $oConfig->set('HTML.Allowed',
+                'p,br,span,div,b,strong,i,em,u,s,strike,sub,sup,h1,h2,h3,h4,h5,h6,blockquote,pre,code,hr,'
+                .'ul,ol,li,a[href|target],img[src|alt|width|height|style],'
+                .'table[class|style|border],thead,tbody,tr,th[colspan|rowspan|style],td[colspan|rowspan|style],'
+                .'*[style]'
+            );
+            $oConfig->set('CSS.AllowedProperties', 'color,background-color,font-weight,font-style,font-size,text-decoration,text-align,width,height,margin-left,line-height');
+            $oConfig->set('URI.AllowedSchemes', [ 'http' => true, 'https' => true, 'mailto' => true ]);
+            $oConfig->set('Attr.AllowedFrameTargets', [ '_blank' ]);
+            $oConfig->set('HTML.TargetNoopener', true);      // target=_blank 링크에 rel=noopener 자동 추가
+
+            // 정의 캐시 폴더 (없으면 매 요청마다 설정을 다시 만들어 느려짐)
+            $cCacheDir = sys_get_temp_dir().'/intranet_htmlpurifier';
+            if (!is_dir($cCacheDir)) { @mkdir($cCacheDir, 0777, true); }
+            if (is_writable($cCacheDir)) {
+                $oConfig->set('Cache.SerializerPath', $cCacheDir);
+            } else {
+                $oConfig->set('Cache.DefinitionImpl', null);
+            }
+
+            $oPurifier = new \HTMLPurifier( $oConfig );
+        }
+
+        return $oPurifier->purify( $cHtml );
+    }
+
+    /**
+     * 업로드 파일명 정리 : 경로·제어문자 제거, 255바이트 이내
+     */
+    public static function cleanFileName( String $cName ) : String
+    {
+        $cName = basename( str_replace( '\\', '/', $cName ) );
+        $cName = preg_replace( '/[\x00-\x1F\x7F"<>|:*?]/u', '', $cName );
+        $cName = trim( $cName, " .\t" );
+
+        if ($cName === '') {
+            $cName = 'file';
+        }
+
+        // 너무 길면 확장자는 살리고 앞부분만 자름 (한글 글자 중간에서 잘리지 않게 mb_strcut)
+        if (strlen($cName) > 200) {
+            $cExt  = pathinfo( $cName, PATHINFO_EXTENSION );
+            $cBase = pathinfo( $cName, PATHINFO_FILENAME );
+            $nKeep = 200 - ($cExt !== '' ? strlen($cExt) + 1 : 0);
+            $cName = mb_strcut( $cBase, 0, max(1, $nKeep), 'UTF-8' ).($cExt !== '' ? '.'.$cExt : '');
+        }
+
+        return $cName;
+    }
+
+    /**
      * 파일 크기 표시 (1048576 → 1.0 MB)
      */
     public function getFileConvert( int $nSize ) : String

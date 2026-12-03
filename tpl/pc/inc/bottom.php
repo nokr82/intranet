@@ -20,6 +20,9 @@ use App\func\CommonClass As C;
     // ajax POST 에 CSRF 토큰 자동 첨부
     $.ajaxSetup({ headers: { 'X-CSRF-TOKEN': <?= json_encode($cCsrfToken) ?> } });
 </script>
+<?php foreach ((isset($aPageJs) && is_array($aPageJs) ? $aPageJs : []) As $cJs) { ?>
+<script src="<?= C::h($cJs) ?>"></script>
+<?php } ?>
 <script src="/js/common.js?v=1"></script>
 </body>
 </html>

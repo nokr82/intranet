@@ -5,6 +5,7 @@ use App\TplViewClass;
 use App\func\CommonClass;
 use App\member\MemberModel;
 use App\admin\SettingModel;
+use App\board\BoardModel;
 
 /**
  * 모든 컨트롤러의 부모 (꿀파일 BaseController 구조 동일)
@@ -47,6 +48,10 @@ Class BaseController extends TplViewClass
             if (is_array($aMember) && $aMember['emUse'] == 'Y') {
                 $this->viewClass->__setShareData( [ 'nUserNo' => $nUserNo ] );
                 $this->viewClass->__setShareData( [ 'member' => $aMember ] );
+
+                // 왼쪽 메뉴에 보여줄 게시판 (읽기 권한 있는 것만)
+                $oBoardModel = new BoardModel();
+                $this->viewClass->__setShareData( [ 'aBoardMenu' => $oBoardModel->getReadableList( $aMember ) ] );
 
                 // 임시 비밀번호 상태면 비밀번호 변경 화면 외에는 못 쓰게 함
                 if ($aMember['emPassChange'] == 'Y') {
@@ -99,6 +104,15 @@ Class BaseController extends TplViewClass
      */
     public function layout( String $cPath, $values=[] )
     {
+        // 뷰는 GET/POST 값도 변수로 풀기 때문에(꿀파일 방식), 선택 변수는 여기서 기본값을 꼭 채움
+        // → ?aPageJs[]=외부스크립트 처럼 주소로 값을 끼워 넣는 것 차단 (컨트롤러 값이 요청값보다 우선)
+        $values += [
+            'cPageTitle'   => '',
+            'aPageCss'     => [],
+            'aPageJs'      => [],
+            'nCurBoardIdx' => intval( $this->viewClass->__getShareDataVal('nCurBoardIdx') ),
+        ];
+
         echo $this->viewClass->views('pc/inc/header', $values);
         echo $this->viewClass->views($cPath, $values);
         echo $this->viewClass->views('pc/inc/bottom', $values);
@@ -141,6 +155,16 @@ Class BaseController extends TplViewClass
      */
     public function checkPost()
     {
+        // post_max_size 를 넘으면 PHP 가 $_POST·$_FILES 를 통째로 비움 → 토큰 오류처럼 보이므로 따로 안내
+        if ((isset($_SERVER['REQUEST_METHOD']) ? $_SERVER['REQUEST_METHOD'] : '') == 'POST' && empty($_POST) && empty($_FILES)
+            && isset($_SERVER['CONTENT_LENGTH']) && intval($_SERVER['CONTENT_LENGTH']) > 0) {
+            $cMsg = '전송 용량이 서버 제한(post_max_size '.ini_get('post_max_size').')을 넘었습니다. 파일 크기를 줄여 주세요.';
+            if (CommonClass::checkAjax()) {
+                CommonClass::jsonOut( [ 'result' => false, 'msg' => $cMsg ] );
+            }
+            CommonClass::alertMove( $cMsg );
+        }
+
         if ((isset($_SERVER['REQUEST_METHOD']) ? $_SERVER['REQUEST_METHOD'] : '') != 'POST' || !CommonClass::checkCsrf()) {
             if (CommonClass::checkAjax()) {
                 CommonClass::jsonOut( [ 'result' => false, 'msg' => '잘못된 요청입니다. 새로고침 후 다시 시도해 주세요.' ] );

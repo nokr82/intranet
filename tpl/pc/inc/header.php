@@ -14,8 +14,6 @@ $cPageTitle   = isset($cPageTitle) && is_string($cPageTitle) ? $cPageTitle : '';
 
 // 메뉴 정의 : [ 메뉴키, 주소, 아이콘, 이름, 준비중 여부 ]
 $aMenuList = [
-    [ 'index',    '/',          'fa-tachometer-alt', '대시보드', false ],
-    [ 'board',    '/board',     'fa-clipboard-list', '게시판',   true  ],
     [ 'chat',     '/chat',      'fa-comments',       '메신저',   true  ],
     [ 'calendar', '/calendar',  'fa-calendar-alt',   '캘린더',   true  ],
 ];
@@ -24,11 +22,17 @@ $bAdmin = is_array($member) && $member['emLevel'] == 'ADMIN';
 // 관리자 하위 메뉴 : [ 주소에 포함되는 메서드 접두어, 주소, 아이콘, 이름 ]  (/admin/memberForm → member 메뉴 활성)
 $aAdminMenu = [
     [ 'member',  '/admin/member',  'fa-users',   '사용자 관리' ],
+    [ 'board',   '/admin/board',   'fa-clipboard-list', '게시판 관리' ],
     [ 'dept',    '/admin/dept',    'fa-sitemap', '부서 관리' ],
     [ 'setting', '/admin/setting', 'fa-cog',     '회사 설정' ],
 ];
 $aUriPath = explode( '/', (string)parse_url( $_SERVER['REQUEST_URI'], PHP_URL_PATH ) );
 $cSubMenu = isset($aUriPath[2]) ? $aUriPath[2] : '';
+
+// 게시판 메뉴 (BaseController 에서 읽기 권한 있는 게시판만 공유)
+$aBoardMenu   = isset($aBoardMenu) && is_array($aBoardMenu) ? $aBoardMenu : [];
+$nCurBoardIdx = isset($nCurBoardIdx) ? intval($nCurBoardIdx) : 0;
+$bBoardOpen   = $cMenu == 'board';
 ?>
 <!DOCTYPE html>
 <html lang="ko">
@@ -40,7 +44,10 @@ $cSubMenu = isset($aUriPath[2]) ? $aUriPath[2] : '';
 
     <link rel="stylesheet" href="/plugins/fontawesome/css/all.min.css">
     <link rel="stylesheet" href="/plugins/adminlte/adminlte.min.css">
-    <link rel="stylesheet" href="/css/intranet.css?v=1">
+    <?php foreach ((isset($aPageCss) && is_array($aPageCss) ? $aPageCss : []) As $cCss) { ?>
+    <link rel="stylesheet" href="<?= C::h($cCss) ?>">
+    <?php } ?>
+    <link rel="stylesheet" href="/css/intranet.css?v=2">
     <!-- 회사 대표색 (관리자 > 회사 설정) -->
     <style>:root { --main-color: <?= $cMainColor ?>; }</style>
 </head>
@@ -96,6 +103,34 @@ $cSubMenu = isset($aUriPath[2]) ? $aUriPath[2] : '';
         <div class="sidebar">
             <nav class="mt-2">
                 <ul class="nav nav-pills nav-sidebar flex-column" data-widget="treeview" role="menu">
+                    <li class="nav-item">
+                        <a href="/" class="nav-link <?= $cMenu == 'index' ? 'active' : '' ?>">
+                            <i class="nav-icon fas fa-tachometer-alt"></i>
+                            <p>대시보드</p>
+                        </a>
+                    </li>
+
+                    <!-- 게시판 (트리) -->
+                    <li class="nav-item <?= $bBoardOpen ? 'menu-open' : '' ?>">
+                        <a href="#" class="nav-link <?= $bBoardOpen ? 'active' : '' ?>">
+                            <i class="nav-icon fas fa-clipboard-list"></i>
+                            <p>게시판 <i class="right fas fa-angle-left"></i></p>
+                        </a>
+                        <ul class="nav nav-treeview">
+                            <?php foreach ($aBoardMenu As $aBd) { ?>
+                            <li class="nav-item">
+                                <a href="/board/list?nBoardIdx=<?= intval($aBd['nIdx']) ?>" class="nav-link <?= $nCurBoardIdx == $aBd['nIdx'] ? 'active' : '' ?>">
+                                    <i class="far fa-circle nav-icon" style="font-size:.6rem;"></i>
+                                    <p><?= C::h($aBd['cName']) ?></p>
+                                </a>
+                            </li>
+                            <?php } ?>
+                            <?php if (COUNT($aBoardMenu) == 0) { ?>
+                            <li class="nav-item"><span class="nav-link text-muted"><p>게시판 없음</p></span></li>
+                            <?php } ?>
+                        </ul>
+                    </li>
+
                     <?php foreach ($aMenuList As $aMenu) { ?>
                     <li class="nav-item">
                         <a href="<?= $aMenu[1] ?>" class="nav-link <?= $cMenu == $aMenu[0] ? 'active' : '' ?>">

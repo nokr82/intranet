@@ -51,3 +51,13 @@ body {
     background-color: var(--main-color);
     border-color: var(--main-color);
 }
+
+/* 게시판 */
+.text-main { color: var(--main-color) !important; }
+.badge-main { background-color: var(--main-color); color: #fff; }
+.table-notice { background-color: rgba(0, 0, 0, .03); font-weight: 600; }
+.post-content { min-height: 120px; word-break: break-word; line-height: 1.7; }
+.post-content img { max-width: 100%; height: auto; }
+.post-content table { border-collapse: collapse; }
+.post-content table td, .post-content table th { border: 1px solid #dee2e6; padding: 4px 8px; }
+.note-editor .note-editable { line-height: 1.7; }
