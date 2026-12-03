@@ -98,15 +98,13 @@ Class CommonClass
      */
     public static function checkPassRule( String $cPass ) : String
     {
-        if (strlen($cPass) < 8) {
-            return '비밀번호는 8자 이상이어야 합니다.';
+        if (strlen($cPass) < 4) {
+            return '비밀번호는 4자 이상이어야 합니다.';
         }
         if (strlen($cPass) > 72) {
             return '비밀번호가 너무 깁니다. (영문 기준 72자 이하)';
         }
-        if (!preg_match('/[A-Za-z]/', $cPass) || !preg_match('/[0-9]/', $cPass)) {
-            return '비밀번호는 영문과 숫자를 모두 포함해야 합니다.';
-        }
+
 
         return '';
     }

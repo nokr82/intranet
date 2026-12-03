@@ -44,12 +44,12 @@ $bForce = $member['emPassChange'] == 'Y';
                     </div>
                     <div class="form-group">
                         <label for="cNewPass">새 비밀번호</label>
-                        <input type="password" id="cNewPass" name="cNewPass" class="form-control" required minlength="8" maxlength="72">
-                        <small class="form-text text-muted">8자 이상, 영문과 숫자 포함</small>
+                        <input type="password" id="cNewPass" name="cNewPass" class="form-control" required minlength="4" maxlength="72">
+                        <small class="form-text text-muted">4자 이상, 영문과 숫자 포함</small>
                     </div>
                     <div class="form-group mb-0">
                         <label for="cNewPass2">새 비밀번호 확인</label>
-                        <input type="password" id="cNewPass2" name="cNewPass2" class="form-control" required minlength="8" maxlength="72">
+                        <input type="password" id="cNewPass2" name="cNewPass2" class="form-control" required minlength="4" maxlength="72">
                     </div>
                 </div>
                 <div class="card-footer text-right">
