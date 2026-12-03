@@ -197,8 +197,11 @@ CREATE TABLE IF NOT EXISTS `TBL_CHAT_MSG` (
 -- =====================================================================
 INSERT IGNORE INTO `TBL_DEPT` (`nIdx`, `cName`, `nSort`, `dtDate`) VALUES (1, '관리부', 1, NOW());
 
-INSERT IGNORE INTO `TBL_MEMBER` (`cUserId`, `cPass`, `cName`, `nDeptIdx`, `cPosition`, `emLevel`, `dtDate`)
-VALUES ('admin', '$2y$10$Ad9hh7gJAHHoOLl9FjyaQOOgDUepMlsDmy3NCnkUUz09obuMVeU2i', '관리자', 1, '', 'ADMIN', NOW());
+-- 기본 관리자는 회원이 한 명도 없을 때만 (아이디로 중복을 막으면, 설치 때 아이디를 바꾼 DB 에 다시 실행했을 때
+-- 비밀번호가 알려진 admin 계정이 또 생김)
+INSERT INTO `TBL_MEMBER` (`cUserId`, `cPass`, `cName`, `nDeptIdx`, `cPosition`, `emLevel`, `dtDate`)
+SELECT 'admin', '$2y$10$Ad9hh7gJAHHoOLl9FjyaQOOgDUepMlsDmy3NCnkUUz09obuMVeU2i', '관리자', 1, '', 'ADMIN', NOW()
+FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `TBL_MEMBER`);
 
 INSERT IGNORE INTO `TBL_SETTING` (`cKey`, `txValue`, `dtUpdate`) VALUES
     ('cCompanyName', '인트라넷', NOW()),

@@ -82,7 +82,7 @@ Class AdminController extends BaseController
         $aUpload = [];
         foreach ([ 'cLogoFile' => 'logo', 'cFaviconFile' => 'favicon' ] As $cKey => $cPrefix) {
             if (isset($_FILES[$cKey]) && $_FILES[$cKey]['error'] != UPLOAD_ERR_NO_FILE) {
-                $aResult = $this->uploadImage( $_FILES[$cKey], $cPrefix );
+                $aResult = CommonClass::uploadImage( $_FILES[$cKey], $this->cLogoDir, $cPrefix );
 
                 if ($aResult['result'] !== true) {
                     CommonClass::alertMove( $aResult['msg'] );
@@ -454,47 +454,6 @@ Class AdminController extends BaseController
         }
 
         CommonClass::alertMove( '저장되었습니다.', '/admin/board' );
-    }
-
-    /**
-     * 이미지 업로드 (png/jpg/gif/webp, 2MB 이하)
-     * - SVG 는 받지 않음 : 파일 안에 스크립트를 넣을 수 있어 XSS 위험
-     * - 확장자 + 실제 이미지 여부(getimagesize) 둘 다 확인
-     * - 저장 파일명은 랜덤 (원본 파일명 사용 안 함)
-     */
-    protected function uploadImage( Array $aFile, String $cPrefix ) : Array
-    {
-        $aAllow = [ IMAGETYPE_PNG => 'png', IMAGETYPE_JPEG => 'jpg', IMAGETYPE_GIF => 'gif', IMAGETYPE_WEBP => 'webp' ];
-
-        // 파비콘은 ico 도 허용
-        if ($cPrefix == 'favicon') {
-            $aAllow[ IMAGETYPE_ICO ] = 'ico';
-        }
-
-        if ($aFile['error'] != UPLOAD_ERR_OK || !is_uploaded_file($aFile['tmp_name'])) {
-            return [ 'result' => false, 'msg' => '파일 업로드에 실패했습니다.' ];
-        }
-
-        if ($aFile['size'] > 2 * 1024 * 1024) {
-            return [ 'result' => false, 'msg' => '이미지는 2MB 이하만 올릴 수 있습니다.' ];
-        }
-
-        $aInfo = @getimagesize( $aFile['tmp_name'] );
-        if ($aInfo === false || !isset($aAllow[ $aInfo[2] ])) {
-            return [ 'result' => false, 'msg' => implode(', ', array_unique($aAllow)).' 이미지만 올릴 수 있습니다.' ];
-        }
-
-        if (!is_dir($this->cLogoDir)) {
-            @mkdir( $this->cLogoDir, 0755, true );
-        }
-
-        $cFileName = $cPrefix.'_'.date('YmdHis').'_'.bin2hex(random_bytes(4)).'.'.$aAllow[ $aInfo[2] ];
-
-        if (!move_uploaded_file( $aFile['tmp_name'], $this->cLogoDir.$cFileName )) {
-            return [ 'result' => false, 'msg' => '파일 저장에 실패했습니다. upload 폴더 권한을 확인하세요.' ];
-        }
-
-        return [ 'result' => true, 'msg' => '', 'cFileName' => $cFileName ];
     }
 
 }

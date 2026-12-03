@@ -1,0 +1,56 @@
+# =====================================================================
+# 인트라넷 실행 (docker compose up -d)
+#   app : nginx + PHP + 소스      → http://서버주소:HTTP_PORT
+#   db  : MariaDB (외부 포트 없음, app 에서만 접속)
+#
+# 보존 데이터는 전부 ./data 아래 → 백업은 이 폴더만 복사
+#   data/db      DB 파일
+#   data/config  DB 접속 정보 · 암호화 키 · 설치 잠금 (설치 마법사가 생성)
+#   data/files   게시판 첨부 · 메신저 파일
+#   data/upload  로고 · 게시판 본문 이미지
+# =====================================================================
+services:
+  app:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      args:
+        PHP_VERSION: ${PHP_VERSION:-8.3}
+    image: intranet-app:latest
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${HTTP_PORT:-8080}:80"
+    environment:
+      # 설치 마법사 DB 칸을 미리 채우는 값 (실제 접속 정보는 설치 때 config/db.php 로 저장)
+      DB_HOST: db
+      DB_PORT: "3306"
+      DB_NAME: ${DB_NAME:-intranet}
+      DB_USER: ${DB_USER:-intranet}
+      DB_PASSWORD: ${DB_PASSWORD:?.env 파일에 DB_PASSWORD 를 정하세요}
+      TZ: Asia/Seoul
+    volumes:
+      - ./data/config:/var/www/intranet/config
+      - ./data/files:/var/www/intranet/files
+      - ./data/upload:/var/www/intranet/public/upload
+
+  db:
+    image: mariadb:11.4
+    restart: unless-stopped
+    environment:
+      MARIADB_DATABASE: ${DB_NAME:-intranet}
+      MARIADB_USER: ${DB_USER:-intranet}
+      MARIADB_PASSWORD: ${DB_PASSWORD:?.env 파일에 DB_PASSWORD 를 정하세요}
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?.env 파일에 DB_ROOT_PASSWORD 를 정하세요}
+      TZ: Asia/Seoul
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    volumes:
+      - ./data/db:/var/lib/mysql
+    healthcheck:
+      # DB 가 접속을 받을 준비가 되면 app 을 시작
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 30

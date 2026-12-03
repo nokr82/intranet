@@ -1,5 +1,12 @@
-# 설치별 DB 접속 정보 (비밀번호 포함)
+# 설치별 설정 (DB 비밀번호·암호화 키·설치 잠금) : 설치 마법사가 생성
+/config/*
+!/config/.gitkeep
+!/config/db.sample.php
 /app/variables/db.php
+
+# Docker 실행 데이터 (DB·첨부·업로드·설정)
+/data/
+/dist/
 
 # Dependencies (regenerate with `composer install`)
 /vendor/

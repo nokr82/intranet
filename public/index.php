@@ -20,6 +20,13 @@ date_default_timezone_set('Asia/Seoul');
 
 $__RequestPath__ = parse_url( $_SERVER['REQUEST_URI'] );
 
+// 설치 전이면 설치 마법사로 (설치 후에는 /install 접근 시 InstallController 가 막음)
+$__bInstalled__ = \App\func\CommonClass::isInstalled();
+if (!$__bInstalled__ && $__RequestPath__['path'] !== '/install' && strpos( (string)$__RequestPath__['path'], '/install/' ) !== 0) {
+    header('Location: /install');
+    exit;
+}
+
 if( !empty( $__RequestPath__['path'] ) && isset( $__RequestPath__['path'] ) ){
 
     if( $__RequestPath__['path'] == '/' )
@@ -49,12 +56,14 @@ if( !empty( $__RequestPath__['path'] ) && isset( $__RequestPath__['path'] ) ){
                     $oInstance->{$oDivideControllerData->rData['func']}();
                 }
                 else{
+                    if (!$__bInstalled__) { header('Location: /install'); exit; }
                     $oInstance = new \App\error\ErrorController();
                     $oInstance->index();
                 }
             }
         }
         else{
+            if (!$__bInstalled__) { header('Location: /install'); exit; }
             $oInstance = new \App\error\ErrorController();
             $oInstance->index();
         }

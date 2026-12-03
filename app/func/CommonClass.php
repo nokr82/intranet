@@ -27,6 +27,62 @@ Class CommonClass
     }
 
     /**
+     * 설치별 설정 폴더 (db.php, secret.php, installed.lock)
+     */
+    public static function configDir() : String
+    {
+        return dirname(__DIR__, 2).'/config/';
+    }
+
+    /**
+     * 설치 완료 여부 (설치 마법사 마지막 단계에서 installed.lock 생성)
+     */
+    public static function isInstalled() : bool
+    {
+        return is_file( self::configDir().'installed.lock' ) && is_file( self::configDir().'db.php' );
+    }
+
+    /**
+     * 이미지 업로드 (로고·파비콘 : 회사 설정, 설치 마법사 공용)
+     * - png/jpg/gif/webp (파비콘은 ico 도), 2MB 이하 / SVG 는 스크립트를 넣을 수 있어 제외
+     * - 확장자가 아니라 실제 내용(getimagesize)으로 판단, 저장 이름은 랜덤
+     * return : [ 'result' => bool, 'msg' => 오류 문구, 'cFileName' => 저장된 파일명 ]
+     */
+    public static function uploadImage( Array $aFile, String $cDir, String $cPrefix ) : Array
+    {
+        $aAllow = [ IMAGETYPE_PNG => 'png', IMAGETYPE_JPEG => 'jpg', IMAGETYPE_GIF => 'gif', IMAGETYPE_WEBP => 'webp' ];
+
+        // 파비콘은 ico 도 허용
+        if ($cPrefix == 'favicon') {
+            $aAllow[ IMAGETYPE_ICO ] = 'ico';
+        }
+
+        if ($aFile['error'] != UPLOAD_ERR_OK || !is_uploaded_file($aFile['tmp_name'])) {
+            return [ 'result' => false, 'msg' => '파일 업로드에 실패했습니다.' ];
+        }
+        if ($aFile['size'] > 2 * 1024 * 1024) {
+            return [ 'result' => false, 'msg' => '이미지는 2MB 이하만 올릴 수 있습니다.' ];
+        }
+
+        $aInfo = @getimagesize( $aFile['tmp_name'] );
+        if ($aInfo === false || !isset($aAllow[ $aInfo[2] ])) {
+            return [ 'result' => false, 'msg' => implode(', ', array_unique($aAllow)).' 이미지만 올릴 수 있습니다.' ];
+        }
+
+        if (!is_dir($cDir)) {
+            @mkdir( $cDir, 0755, true );
+        }
+
+        $cFileName = $cPrefix.'_'.date('YmdHis').'_'.bin2hex(random_bytes(4)).'.'.$aAllow[ $aInfo[2] ];
+
+        if (!move_uploaded_file( $aFile['tmp_name'], rtrim($cDir, '/').'/'.$cFileName )) {
+            return [ 'result' => false, 'msg' => '파일 저장에 실패했습니다. upload 폴더 권한을 확인하세요.' ];
+        }
+
+        return [ 'result' => true, 'msg' => '', 'cFileName' => $cFileName ];
+    }
+
+    /**
      * 임시 비밀번호 생성 (10자, 영문+숫자 반드시 포함)
      * - 헷갈리는 글자(0 O o 1 l I) 제외 : 관리자가 말이나 메신저로 전달할 때 오타 방지
      */
@@ -189,6 +245,12 @@ Class CommonClass
     public static function opensslEncrypt2( $str ) : String
     {
         $cKey = self::getConfig('site')['cSecretKey'];
+
+        // 키가 없으면(config/secret.php 없음) 암호화하지 않음 → 빈 키로 만든 쿠키는 누구나 위조 가능하므로
+        if (!preg_match('/^[a-f0-9]{64}$/', $cKey)) {
+            error_log('[ERROR] config/secret.php 없음 : 로그인 쿠키를 만들 수 없습니다.');
+            return '';
+        }
         $cIv  = random_bytes(16);
         $cEnc = openssl_encrypt( (string)$str, 'AES-256-CBC', hex2bin(substr($cKey, 0, 64)), OPENSSL_RAW_DATA, $cIv );
         $cMac = hash_hmac( 'sha256', $cIv.$cEnc, $cKey, true );
@@ -203,6 +265,10 @@ Class CommonClass
     public static function opensslDecrypt2( $str ) : String
     {
         $cKey = self::getConfig('site')['cSecretKey'];
+
+        if (!preg_match('/^[a-f0-9]{64}$/', $cKey)) {
+            return '';
+        }
         $cRaw = base64_decode( strtr( (string)$str, '-_', '+/' ) );
 
         if ($cRaw === false || strlen($cRaw) < 49) {

@@ -12,7 +12,7 @@ use Exception;
  *   $this->connection()->insert( 'TBL_MEMBER', [ 'cUserId' => 'hong' ] );
  *   $this->connection()->update( 'TBL_MEMBER', [ 'param' => [...], 'where' => [ 'nIdx' => 1 ] ] );
  *
- * 접속 정보 : app/variables/db.php (설치마다 다름, git 에 올리지 않음)
+ * 접속 정보 : config/db.php (설치 마법사가 생성, git 에 올리지 않음)
  *
  * ※ 쿼리에 사용자 입력을 넣을 때는 반드시 escapeString() 또는 intval() 처리
  */
@@ -30,7 +30,7 @@ Class MySQLiClass
     }
 
     /**
-     * 접속 정보 (app/variables/db.php)
+     * 접속 정보 (config/db.php)
      * return [ 'cHost', 'cUser', 'cPwd', 'cDbName', 'cPort' ]
      */
     public function getDbInfo() : Array
@@ -38,7 +38,7 @@ Class MySQLiClass
         static $aConf = null;
 
         if ($aConf === null) {
-            $cFile = dirname(__FILE__).'/../app/variables/db.php';
+            $cFile = dirname(__FILE__).'/../config/db.php';
             $aConf = is_file($cFile) ? include $cFile : [];
             $aConf = is_array($aConf) ? $aConf : [];
         }
@@ -55,7 +55,7 @@ Class MySQLiClass
             $aDB = $this->getDbInfo();
 
             if (!isset($aDB['cHost'], $aDB['cUser'], $aDB['cPwd'], $aDB['cDbName'])) {
-                error_log( '[ERROR] '.__FILE__.'::'.__LINE__.'  -  app/variables/db.php 없음 또는 항목 누락' );
+                error_log( '[ERROR] '.__FILE__.'::'.__LINE__.'  -  config/db.php 없음 또는 항목 누락' );
                 self::$cErrorMsg = 'DB 설정 없음';
                 $this->dbFail();
                 return $this;

@@ -2,32 +2,54 @@
 
 게시판 · 메신저 · 캘린더 사내 인트라넷. 꿀파일(ggulfile)과 같은 구조 (PHP 7.4+, 프레임워크 없음).
 
+## Docker 로 설치 (권장)
+
+서버에 Docker 만 있으면 됩니다. PHP·DB·웹서버가 함께 들어 있습니다.
+
+```bash
+unzip intranet-YYYYMMDD.zip -d intranet && cd intranet
+cp .env.example .env          # DB 비밀번호 2개를 반드시 바꾸기
+docker compose up -d --build
+docker compose logs app       # "설치 토큰" 확인
+```
+
+브라우저로 `http://서버주소:8080` 접속 → 설치 토큰 입력 → DB 연결(자동 입력됨) → 회사·관리자 입력 → 끝.
+
+| 할 일 | 명령 |
+|---|---|
+| 중지 / 시작 | `docker compose stop` / `docker compose start` |
+| 업데이트 | 새 소스로 덮어쓴 뒤 `docker compose up -d --build` (data 폴더 유지) |
+| 백업 | `docker compose stop` 후 `data/` 폴더 복사 |
+| 로그 | `docker compose logs -f app` |
+
+- 보존 데이터는 전부 `data/` 아래 (DB, 설정, 첨부, 업로드)
+- HTTPS 는 앞단에 nginx·Caddy 등 리버스 프록시를 두고 8080 으로 넘기는 방식 권장
+- 배포 zip 만들기 : `sh docker/make-package.sh` → `dist/`
+
 ## 구조
 
 ```
 app/{폴더}/{Folder}Controller.php   URL /{폴더}/{메서드} 로 호출
-app/{폴더}/*Model.php               App\Model 상속 → connection('master'|'slave')
-app/variables/site.php              설치별 고정 설정 (암호화 키 등)
+app/{폴더}/*Model.php               App\Model 상속 → $this->connection()->getRow() 등
+app/variables/site.php              공통 설정 (로그인 유지, 첨부 제한 등)
 db/MySQLiClass.php                  쿼리 함수 (DB 1개, connection())
-app/variables/db.php                DB 접속 정보 (git 제외, db.sample.php 참고)
+config/                             설치별 설정 db.php · secret.php · installed.lock (git 제외, 설치 마법사가 생성)
+docker/                             Dockerfile · nginx · php.ini · 시작 스크립트 · 패키지 스크립트
 tpl/pc/...                          화면 (inc/header, inc/bottom 공통)
 public/                             웹 루트 (index.php, css, js, plugins, upload)
 files/                              첨부파일 저장 (웹 루트 밖)
 sql/schema.sql                      전체 테이블 + 초기 데이터 (이 파일 하나)
 ```
 
-## 설치
+## 직접 설치 (Docker 없이)
 
-1. DB 를 만들고 테이블 생성 (SQL 은 `sql/schema.sql` 하나)
-   `mariadb -u root -p intranet < sql/schema.sql`
-2. `app/variables/db.sample.php` 를 `db.php` 로 복사해서 DB 접속 정보 입력 (git 제외 파일)
-3. `app/variables/site.php` 의 `cSecretKey` 새로 생성해서 교체
-   `php -r "echo bin2hex(random_bytes(32));"`
-4. `composer install` (HTMLPurifier 포함. PHP 없는 곳에서는 `docker run --rm -v $(pwd):/app composer:2 install`)
-5. 웹 서버 문서 루트를 `public/` 으로, 없는 파일은 `index.php` 로 전달 (아래 nginx 예시)
-6. `public/upload/`, `files/` 에 PHP 쓰기 권한
+1. 빈 DB 와 계정 만들기 (테이블은 설치 마법사가 `sql/schema.sql` 로 생성)
+2. `composer install` (HTMLPurifier. PHP 없는 곳에서는 `docker run --rm -v $(pwd):/app composer:2 install`)
+3. 웹 서버 문서 루트를 `public/` 으로, 없는 파일은 `index.php` 로 전달 (아래 nginx 예시)
+4. `config/`, `files/`, `public/upload/` 에 PHP 쓰기 권한
    php.ini : `upload_max_filesize = 20M`, `post_max_size = 110M` (첨부 20MB × 5개 기준)
-7. 로그인 : `admin` / `admin1234!` → 비밀번호 변경 → 관리자 > 회사 설정에서 회사명·로고 변경
+5. 브라우저로 접속 → 설치 마법사 (설치 토큰 = 서버의 `config/install.token` 내용)
+6. 설치 마법사에서 정한 관리자 계정으로 로그인
 
 ```nginx
 # /etc/nginx/sites-available/intranet  (VM nginx → php74-fpm 컨테이너)
