@@ -36,7 +36,7 @@ $fnRow = function ($aRow, $cNum) use ($fnDate) {
     <div class="card-body p-0">
         <table class="table table-hover table-sm mb-0" style="table-layout:fixed;">
             <colgroup>
-                <col style="width:70px;"><col><col style="width:110px;"><col style="width:100px;"><col style="width:60px;">
+                <col style="width:70px;"><col><col style="width:110px;"><col style="width:100px;"><col style="width:100px;">
             </colgroup>
             <thead>
                 <tr class="text-center">

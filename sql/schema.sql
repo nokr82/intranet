@@ -121,6 +121,14 @@ CREATE TABLE IF NOT EXISTS `TBL_BOARD_COMMENT` (
     KEY `idx_nPostIdx` (`nPostIdx`, `emDel`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='게시글 댓글';
 
+-- 좋아요 (한 사람이 글 하나에 한 번 : 다시 누르면 행 삭제)
+CREATE TABLE IF NOT EXISTS `TBL_BOARD_LIKE` (
+    `nPostIdx`     INT UNSIGNED  NOT NULL                    COMMENT '게시글',
+    `nMemberIdx`   INT UNSIGNED  NOT NULL                    COMMENT '누른 사람',
+    `dtDate`       DATETIME      NOT NULL,
+    PRIMARY KEY (`nPostIdx`, `nMemberIdx`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='게시글 좋아요';
+
 -- =====================================================================
 -- 캘린더
 -- =====================================================================

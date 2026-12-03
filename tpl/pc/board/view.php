@@ -1,7 +1,7 @@
 <?php
 /**
  * 게시판 > 글 보기
- * 사용 변수 : $aBoard, $aPost, $aFiles, $aComments, $aPrevNext, $bCanEdit, $bIsAdmin, $member
+ * 사용 변수 : $aBoard, $aPost, $aFiles, $aComments, $aLike, $aPrevNext, $bCanEdit, $bIsAdmin, $member
  */
 use App\func\CommonClass As C;
 
@@ -40,6 +40,15 @@ $oCommon = new C();
 
         <!-- 본문 : 저장할 때 HTMLPurifier 로 정제된 HTML 이라 그대로 출력 -->
         <div class="post-content"><?= $aPost['txContent'] ?></div>
+
+        <!-- 좋아요 : 누르면 ajax 로 누르기·취소 -->
+        <div class="text-center mt-4">
+            <button type="button" id="btnLike" data-post="<?= intval($aPost['nIdx']) ?>"
+                    class="btn btn-sm <?= $aLike['bLiked'] ? 'btn-danger' : 'btn-outline-danger' ?>">
+                <i class="<?= $aLike['bLiked'] ? 'fas' : 'far' ?> fa-heart mr-1"></i>좋아요
+                <span id="likeCnt"><?= number_format($aLike['nCnt']) ?></span>
+            </button>
+        </div>
     </div>
 
     <div class="card-footer d-flex flex-wrap">
@@ -112,3 +121,36 @@ $oCommon = new C();
         </li>
     </ul>
 </div>
+
+<script>
+// jQuery 는 bottom 에서 로드되므로 DOMContentLoaded 이후 실행
+document.addEventListener('DOMContentLoaded', function () {
+    var bBusy = false;
+
+    $('#btnLike').on('click', function () {
+        if (bBusy) { return; }
+        bBusy = true;
+
+        var $btn = $(this);
+
+        $.ajax({
+            url: '/board/likeProc',
+            type: 'POST',
+            data: { nPostIdx: $btn.data('post') },
+            dataType: 'json'
+        }).done(function (oRes) {
+            if (!oRes.result) {
+                alert(oRes.msg);
+                return;
+            }
+            $btn.toggleClass('btn-danger', oRes.bLiked).toggleClass('btn-outline-danger', !oRes.bLiked);
+            $btn.find('i').toggleClass('fas', oRes.bLiked).toggleClass('far', !oRes.bLiked);
+            $('#likeCnt').text(Number(oRes.nCnt).toLocaleString());
+        }).fail(function () {
+            alert('좋아요 처리 중 오류가 발생했습니다.');
+        }).always(function () {
+            bBusy = false;
+        });
+    });
+});
+</script>

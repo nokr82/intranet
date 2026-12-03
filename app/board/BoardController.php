@@ -6,6 +6,7 @@ use App\func\CommonClass;
 use App\board\BoardModel;
 use App\board\PostModel;
 use App\board\CommentModel;
+use App\board\LikeModel;
 
 /**
  * 게시판
@@ -19,12 +20,14 @@ use App\board\CommentModel;
  *   /board/imageUpload       에디터 본문 이미지 업로드 (ajax POST)
  *   /board/commentProc       댓글 등록 (POST)
  *   /board/commentDelete     댓글 삭제 (POST)
+ *   /board/likeProc          좋아요 누르기·취소 (ajax POST)
  */
 Class BoardController extends BaseController
 {
     protected $oBoardModel;
     protected $oPostModel;
     protected $oCommentModel;
+    protected $oLikeModel;
     protected $aMember;
 
     // 첨부 저장 폴더 (웹 루트 밖 → 주소로 직접 접근 불가, download 로만 받음)
@@ -41,6 +44,7 @@ Class BoardController extends BaseController
         $this->oBoardModel   = new BoardModel();
         $this->oPostModel    = new PostModel();
         $this->oCommentModel = new CommentModel();
+        $this->oLikeModel    = new LikeModel();
         $this->aMember       = $this->viewClass->__getShareDataVal('member');
 
         $this->cFileDir  = __DIR__.'/../../files/board/';
@@ -110,6 +114,7 @@ Class BoardController extends BaseController
             'aPost'      => $aPost,
             'aFiles'     => $this->oPostModel->getFiles( intval($aPost['nIdx']) ),
             'aComments'  => $aBoard['emComment'] == 'Y' ? $this->oCommentModel->getList( intval($aPost['nIdx']) ) : [],
+            'aLike'      => $this->oLikeModel->getInfo( intval($aPost['nIdx']), intval($this->aMember['nIdx']) ),
             'aPrevNext'  => $this->oPostModel->getPrevNext( intval($aBoard['nIdx']), intval($aPost['nIdx']) ),
             'bCanEdit'   => $this->canEditPost( $aPost ),
             'bIsAdmin'   => $this->aMember['emLevel'] == 'ADMIN',
@@ -420,6 +425,30 @@ Class BoardController extends BaseController
         $this->oCommentModel->deleteComment( intval($aComment['nIdx']), intval($aPost['nIdx']) );
 
         CommonClass::moveUrl( '/board/view?nIdx='.intval($aPost['nIdx']).'#comments' );
+    }
+
+    /**
+     * 좋아요 누르기·취소 (ajax)
+     * 응답 : { result: true, bLiked: true, nCnt: 3 }
+     */
+    public function likeProc()
+    {
+        $this->checkPost();
+
+        $aPost = $this->oPostModel->getPost( intval( CommonClass::getRequest('nPostIdx') ) );
+
+        if (!is_array($aPost)) {
+            CommonClass::jsonOut( [ 'result' => false, 'msg' => '없거나 삭제된 글입니다.' ] );
+        }
+
+        // 볼 수 없는 게시판의 글에는 누를 수 없음
+        if (!$this->oBoardModel->canRead( $this->oBoardModel->getBoard( intval($aPost['nBoardIdx']) ), $this->aMember )) {
+            CommonClass::jsonOut( [ 'result' => false, 'msg' => '볼 권한이 없는 글입니다.' ] );
+        }
+
+        $aLike = $this->oLikeModel->toggle( intval($aPost['nIdx']), intval($this->aMember['nIdx']) );
+
+        CommonClass::jsonOut( [ 'result' => true, 'bLiked' => $aLike['bLiked'], 'nCnt' => $aLike['nCnt'] ] );
     }
 
     /* =====================================================================
