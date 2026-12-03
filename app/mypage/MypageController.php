@@ -74,10 +74,6 @@ Class MypageController extends BaseController
             CommonClass::alertMove('임시 비밀번호와 같은 비밀번호는 사용할 수 없습니다.');
         }
 
-        if (strtolower($cNewPass) === strtolower($aMe['cUserId'])) {
-            CommonClass::alertMove('아이디와 같은 비밀번호는 사용할 수 없습니다.');
-        }
-
         if (!$this->oMemberModel->setPassword( $nIdx, $cNewPass, 'N' )) {
             CommonClass::alertMove('비밀번호 변경에 실패했습니다.');
         }
