@@ -18,7 +18,8 @@ docker compose logs app       # "설치 토큰" 확인
 | 할 일 | 명령 |
 |---|---|
 | 중지 / 시작 | `docker compose stop` / `docker compose start` |
-| 업데이트 | 새 소스로 덮어쓴 뒤 `docker compose up -d --build` (data 폴더 유지) |
+| 업데이트 (코드) | `git pull` 만 하면 바로 반영 (app·db·tpl·sql·public 폴더를 컨테이너에 연결) |
+| 업데이트 (재빌드 필요) | `docker/`, `composer.json` 이 바뀌었거나 클래스 파일을 삭제·이름 변경했을 때 `docker compose up -d --build` |
 | 백업 | `docker compose stop` 후 `data/` 폴더 복사 |
 | 로그 | `docker compose logs -f app` |
 

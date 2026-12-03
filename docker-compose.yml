@@ -33,6 +33,16 @@ services:
       DB_PASSWORD: ${DB_PASSWORD:?.env 파일에 DB_PASSWORD 를 정하세요}
       TZ: Asia/Seoul
     volumes:
+      # ---- 소스 코드 : 서버 폴더를 그대로 연결 → git pull 만 하면 바로 반영 ----
+      # :ro (읽기 전용) → 웹(PHP)에서 소스 파일을 고치거나 만들 수 없음
+      # vendor(HTMLPurifier)는 git 에 없으므로 연결하지 않음 → 이미지 안의 것을 사용
+      - ./app:/var/www/intranet/app:ro
+      - ./db:/var/www/intranet/db:ro
+      - ./tpl:/var/www/intranet/tpl:ro
+      - ./sql:/var/www/intranet/sql:ro
+      - ./public:/var/www/intranet/public:ro
+      # ---- 보존 데이터 (쓰기 가능) ----
+      # public/upload 는 위 public 연결 안쪽에 겹쳐서 연결됨 → 이 폴더만 쓰기 가능
       - ./data/config:/var/www/intranet/config
       - ./data/files:/var/www/intranet/files
       - ./data/upload:/var/www/intranet/public/upload
