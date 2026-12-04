@@ -375,6 +375,58 @@ Class TaskModel extends models
     }
 
     /**
+     * 최근 완료된 업무 (요약 공개 업무만, dtDone >= $dtFrom, 최근 완료 순)
+     * $nDeptIdx = 0 이면 전체, 아니면 담당자 현재 부서 기준
+     */
+    public function getRecentDone( int $nDeptIdx, String $dtFrom, int $nLimit ) : Array
+    {
+        $nLimit  = max( 1, $nLimit );
+        $cFrom   = $this->connection()->escapeString( $dtFrom );
+        $cDept   = $nDeptIdx > 0 ? "AND A.`nDeptIdx` = {$nDeptIdx}" : '';
+
+        try {
+            $aList = $this->connection()->getAll( $this->selectSql()."
+                WHERE     T.`emStatus` = 'DONE'
+                  AND     T.`dtDone` >= '{$cFrom}'
+                  AND     ".$this->summaryCond()."
+                  {$cDept}
+                ORDER BY  T.`dtDone` DESC, T.`nIdx` DESC
+                LIMIT     {$nLimit}
+            " );
+        } catch (\Throwable $e) {
+            return [];
+        }
+
+        return is_array( $aList ) ? $aList : [];
+    }
+
+    /**
+     * 대시보드·ajax 공통 : 최근 7일 완료 업무 10건을 화면용 행으로 만든다 (시간 표시·링크 여부를 서버에서 한 번에 계산)
+     * 각 행 : nIdx, cTitle, cProjectName, cAssignName, cAssignDeptName, dtDone, cTime, bLink
+     */
+    public function getRecentDoneRows( int $nDeptIdx, Array $aMember ) : Array
+    {
+        $aRows   = [];
+        $dToday  = date( 'Y-m-d' );
+
+        foreach ($this->getRecentDone( $nDeptIdx, date( 'Y-m-d H:i:s', strtotime( '-7 days' ) ), 10 ) As $aTask) {
+            $dtDone = (string) $aTask['dtDone'];
+            $aRows[] = [
+                'nIdx'            => intval( $aTask['nIdx'] ),
+                'cTitle'          => $aTask['cTitle'],
+                'cProjectName'    => $aTask['cProjectName'],
+                'cAssignName'     => $aTask['cAssignName'],
+                'cAssignDeptName' => $aTask['cAssignDeptName'],
+                'dtDone'          => $dtDone,
+                'cTime'           => substr( $dtDone, 0, 10 ) == $dToday ? '오늘 '.substr( $dtDone, 11, 5 ) : substr( $dtDone, 5, 5 ),
+                'bLink'           => TaskPolicy::canView( $aTask, $aMember ),
+            ];
+        }
+
+        return $aRows;
+    }
+
+    /**
      * 사용 중인 직원 한 명 (없거나 사용 안 함이면 null) : nIdx, cName, nDeptIdx
      */
     public function getActiveMember( int $nMemberIdx ) : ?Array

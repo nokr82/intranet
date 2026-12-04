@@ -179,6 +179,27 @@ Class TaskController extends BaseController
     }
 
     /**
+     * 대시보드 "최근 완료된 업무" 목록 JSON (GET nDeptIdx : 0 = 전체, 아니면 사용 중 부서)
+     * 최근 7일 · 10건 / 요약 공개 업무만 (나만 보기는 제외)
+     */
+    public function recentDone()
+    {
+        $nDeptIdx = $this->reqInt( 'nDeptIdx' );
+
+        if ($nDeptIdx != 0) {
+            $aDeptIdx = array_map( 'intval', array_column( ( new DeptModel() )->getList( true ), 'nIdx' ) );
+            if (!in_array( $nDeptIdx, $aDeptIdx, true )) {
+                $this->fail( '부서를 찾을 수 없습니다.' );
+            }
+        }
+
+        CommonClass::jsonOut( [
+            'result' => true,
+            'aList'  => $this->oTaskModel->getRecentDoneRows( $nDeptIdx, $this->aMember ),
+        ] );
+    }
+
+    /**
      * 그 사람의 업무 목록 JSON (부서 현황 이름 클릭용, 요약 공개 업무만)
      * 입력 : nMemberIdx
      * 각 행 : nIdx, cTitle, cProjectName, emStatus, dDue, dtDone, bOverdue, bLink(상세 볼 권한)

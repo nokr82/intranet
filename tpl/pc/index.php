@@ -95,4 +95,77 @@ $fnPostList = function ($aRows, $cEmpty) {
             <?php } ?>
         </div>
     </div>
+    <?php $nMyDept = intval($member['nDeptIdx'] ?? 0); ?>
+    <div class="col-lg-6">
+        <div class="card card-outline card-main">
+            <div class="card-header d-flex align-items-center">
+                <h3 class="card-title"><i class="fas fa-check-circle mr-1"></i> 최근 완료된 업무</h3>
+                <div class="card-tools d-flex align-items-center ml-auto">
+                    <select id="selDoneDept" class="form-control form-control-sm mr-2" style="width:auto;" data-my="<?= $nMyDept ?>">
+                        <option value="0"<?= intval($nDoneDept) == 0 ? ' selected' : '' ?>>전체</option>
+                        <?php foreach ($aDeptList As $aDept) { ?>
+                        <option value="<?= intval($aDept['nIdx']) ?>"<?= intval($aDept['nIdx']) == intval($nDoneDept) ? ' selected' : '' ?>><?= C::h($aDept['cName']) ?></option>
+                        <?php } ?>
+                    </select>
+                    <a href="/task/dept" class="small text-nowrap">부서 현황</a>
+                </div>
+            </div>
+            <div id="recentDoneBody">
+                <?php if (COUNT($aRecentDone) == 0) { ?>
+                    <div class="card-body text-muted small">최근 7일 동안 완료된 업무가 없습니다.</div>
+                <?php } else { ?>
+                <ul class="list-group list-group-flush small">
+                    <?php foreach ($aRecentDone As $aDone) {
+                        $cWho = $aDone['cAssignName'].( intval($nDoneDept) != $nMyDept && $aDone['cAssignDeptName'] != '' ? ' ('.$aDone['cAssignDeptName'].')' : '' );
+                    ?>
+                    <li class="list-group-item px-3 py-2 d-flex align-items-center">
+                        <span class="text-truncate mr-2">
+                            <?php if ($aDone['bLink']) { ?>
+                                <a href="/task/view?nIdx=<?= intval($aDone['nIdx']) ?>" class="text-dark"><?= C::h($aDone['cTitle']) ?></a>
+                            <?php } else { ?>
+                                <?= C::h($aDone['cTitle']) ?>
+                            <?php } ?>
+                            <span class="text-muted">· <?= C::h($aDone['cProjectName'] != '' ? $aDone['cProjectName'] : '개인') ?> · <?= C::h($cWho) ?></span>
+                        </span>
+                        <span class="ml-auto text-muted text-nowrap"><?= C::h($aDone['cTime']) ?></span>
+                    </li>
+                    <?php } ?>
+                </ul>
+                <?php } ?>
+            </div>
+        </div>
+    </div>
 </div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    // 드롭다운 변경 시 목록만 교체 (선택값은 저장하지 않음)
+    $('#selDoneDept').on('change', function () {
+        var nDept = parseInt($(this).val(), 10) || 0;
+        var nMy   = parseInt($(this).data('my'), 10) || 0;
+        var $body = $('#recentDoneBody');
+
+        $.get('/task/recentDone', { nDeptIdx: nDept }, null, 'json').done(function (oRes) {
+            if (!oRes.result) { alert(oRes.msg); return; }
+            $body.empty();
+            if (!oRes.aList.length) {
+                $body.append($('<div class="card-body text-muted small"></div>').text('최근 7일 동안 완료된 업무가 없습니다.'));
+                return;
+            }
+            var $ul = $('<ul class="list-group list-group-flush small"></ul>');
+            $.each(oRes.aList, function (i, oTask) {
+                var cWho  = oTask.cAssignName + (nDept !== nMy && oTask.cAssignDeptName ? ' (' + oTask.cAssignDeptName + ')' : '');
+                var $tit  = oTask.bLink
+                    ? $('<a class="text-dark"></a>').attr('href', '/task/view?nIdx=' + oTask.nIdx).text(oTask.cTitle)
+                    : $('<span></span>').text(oTask.cTitle);
+                var $meta = $('<span class="text-muted"></span>').text(' · ' + (oTask.cProjectName || '개인') + ' · ' + cWho);
+                $('<li class="list-group-item px-3 py-2 d-flex align-items-center"></li>')
+                    .append($('<span class="text-truncate mr-2"></span>').append($tit).append($meta))
+                    .append($('<span class="ml-auto text-muted text-nowrap"></span>').text(oTask.cTime))
+                    .appendTo($ul);
+            });
+            $body.append($ul);
+        }).fail(function () { alert('목록을 불러오지 못했습니다.'); });
+    });
+});
+</script>
