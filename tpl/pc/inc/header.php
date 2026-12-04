@@ -16,6 +16,7 @@ $cPageTitle   = isset($cPageTitle) && is_string($cPageTitle) ? $cPageTitle : '';
 $aMenuList = [
     [ 'chat',     '/chat',      'fa-comments',       '메신저',   false ],
     [ 'calendar', '/calendar',  'fa-calendar-alt',   '캘린더',   false ],
+    [ 'task',     '/task',      'fa-tasks',          '업무',     false ],
 ];
 $bAdmin = is_array($member) && $member['emLevel'] == 'ADMIN';
 
@@ -138,6 +139,7 @@ $bBoardOpen   = $cMenu == 'board';
                             <p>
                                 <?= $aMenu[3] ?>
                                 <?php if ($aMenu[4]) { ?><span class="right badge badge-secondary">준비중</span><?php } ?>
+                                <?php if ($aMenu[0] == 'task') { ?><span class="right badge badge-danger" id="taskOpenBadge" style="display:none;"></span><?php } ?>
                             </p>
                         </a>
                     </li>

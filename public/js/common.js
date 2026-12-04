@@ -41,4 +41,30 @@
         });
     }
 
+    /**
+     * 사이드바 업무 메뉴 배지 : 내 미완료 업무 수
+     * - 60초마다, 탭으로 돌아올 때 확인 (업무 화면에서 완료 처리 시 window.refreshTaskBadge() 로 즉시 갱신)
+     */
+    var $taskBadge = $('#taskOpenBadge');
+    if ($taskBadge.length) {
+        var oTaskTimer = null;
+
+        var checkTaskCount = function () {
+            clearTimeout(oTaskTimer);
+            $.getJSON('/task/myCount').done(function (oRes) {
+                if (!oRes || !oRes.result) { return; }
+                var n = parseInt(oRes.nCnt, 10) || 0;
+                $taskBadge.text(n > 99 ? '99+' : n).toggle(n > 0);
+            }).always(function () {
+                oTaskTimer = setTimeout(checkTaskCount, 60000);
+            });
+        };
+
+        window.refreshTaskBadge = checkTaskCount;
+        checkTaskCount();
+        document.addEventListener('visibilitychange', function () {
+            if (document.visibilityState === 'visible') { checkTaskCount(); }
+        });
+    }
+
 })(jQuery);
