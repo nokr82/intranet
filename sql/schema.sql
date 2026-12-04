@@ -155,6 +155,83 @@ CREATE TABLE IF NOT EXISTS `TBL_CALENDAR` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='캘린더 일정';
 
 -- =====================================================================
+-- 업무
+-- =====================================================================
+
+-- 프로젝트
+CREATE TABLE IF NOT EXISTS `TBL_PROJECT` (
+    `nIdx`        INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `nMemberIdx`  INT UNSIGNED NOT NULL                     COMMENT '만든 사람',
+    `emScope`     ENUM('DEPT','COMPANY') NOT NULL DEFAULT 'DEPT' COMMENT '공개 범위',
+    `nDeptIdx`    INT UNSIGNED NOT NULL DEFAULT 0           COMMENT '부서 프로젝트일 때 대상 부서 (만들 당시 만든 사람 부서)',
+    `cName`       VARCHAR(100) NOT NULL                     COMMENT '프로젝트명',
+    `txDesc`      TEXT         NOT NULL                     COMMENT '설명 (일반 텍스트)',
+    `emClose`     ENUM('Y','N') NOT NULL DEFAULT 'N'        COMMENT '종료 여부',
+    `emDel`       ENUM('Y','N') NOT NULL DEFAULT 'N',
+    `dtDate`      DATETIME     NOT NULL,
+    `dtUpdate`    DATETIME     NULL,
+    PRIMARY KEY (`nIdx`),
+    KEY `idx_scope` (`emDel`, `emScope`, `nDeptIdx`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='업무 프로젝트';
+
+-- 업무 (개인 할 일 + 프로젝트 이슈)
+CREATE TABLE IF NOT EXISTS `TBL_TASK` (
+    `nIdx`         INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `nProjectIdx`  INT UNSIGNED NOT NULL DEFAULT 0          COMMENT '0 = 개인 할 일',
+    `nMemberIdx`   INT UNSIGNED NOT NULL                    COMMENT '작성자',
+    `nAssignIdx`   INT UNSIGNED NOT NULL DEFAULT 0          COMMENT '담당자 (0 = 미지정, 개인 할 일은 작성자)',
+    `emShare`      ENUM('Y','N') NOT NULL DEFAULT 'N'       COMMENT '개인 할 일 부서 공개 (프로젝트 업무는 무시)',
+    `cTitle`       VARCHAR(200) NOT NULL,
+    `txContent`    TEXT         NOT NULL                    COMMENT '내용 (일반 텍스트)',
+    `emStatus`     ENUM('TODO','DOING','HOLD','DONE') NOT NULL DEFAULT 'TODO',
+    `emPriority`   ENUM('HIGH','NORMAL','LOW') NOT NULL DEFAULT 'NORMAL',
+    `dDue`         DATE         NULL                        COMMENT '마감일',
+    `nSort`        INT          NOT NULL DEFAULT 0          COMMENT '칸반 칸 안 순서 (작을수록 위)',
+    `dtDone`       DATETIME     NULL                        COMMENT '완료 처리 일시 (DONE 에서 벗어나면 NULL)',
+    `emDel`        ENUM('Y','N') NOT NULL DEFAULT 'N',
+    `dtDate`       DATETIME     NOT NULL,
+    `dtUpdate`     DATETIME     NULL,
+    PRIMARY KEY (`nIdx`),
+    KEY `idx_project` (`nProjectIdx`, `emDel`, `emStatus`, `nSort`),
+    KEY `idx_assign`  (`nAssignIdx`, `emDel`, `emStatus`),
+    -- 대시보드 최근 완료 목록
+    KEY `idx_done`    (`dtDone`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='업무';
+
+-- 완료 알림 받을 사람
+CREATE TABLE IF NOT EXISTS `TBL_TASK_NOTIFY` (
+    `nTaskIdx`    INT UNSIGNED NOT NULL,
+    `nMemberIdx`  INT UNSIGNED NOT NULL,
+    PRIMARY KEY (`nTaskIdx`, `nMemberIdx`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='업무 완료 알림 대상';
+
+-- 업무 댓글
+CREATE TABLE IF NOT EXISTS `TBL_TASK_COMMENT` (
+    `nIdx`        INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `nTaskIdx`    INT UNSIGNED NOT NULL,
+    `nMemberIdx`  INT UNSIGNED NOT NULL,
+    `txContent`   TEXT         NOT NULL                     COMMENT '일반 텍스트',
+    `emDel`       ENUM('Y','N') NOT NULL DEFAULT 'N',
+    `dtDate`      DATETIME     NOT NULL,
+    PRIMARY KEY (`nIdx`),
+    KEY `idx_task` (`nTaskIdx`, `nIdx`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='업무 댓글';
+
+-- 업무 첨부 (실제 파일은 웹 루트 밖 files/task/ 에 저장)
+CREATE TABLE IF NOT EXISTS `TBL_TASK_FILE` (
+    `nIdx`        INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `nTaskIdx`    INT UNSIGNED NOT NULL,
+    `nMemberIdx`  INT UNSIGNED NOT NULL                     COMMENT '올린 사람',
+    `cOrgName`    VARCHAR(255) NOT NULL                     COMMENT '원본 파일명 (다운로드 시 이름)',
+    `cSaveName`   VARCHAR(100) NOT NULL                     COMMENT '저장 경로 (files/task/ 기준, 예: 202612/랜덤.dat)',
+    `nSize`       INT UNSIGNED NOT NULL DEFAULT 0,
+    `nDown`       INT UNSIGNED NOT NULL DEFAULT 0,
+    `dtDate`      DATETIME     NOT NULL,
+    PRIMARY KEY (`nIdx`),
+    KEY `idx_task` (`nTaskIdx`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='업무 첨부';
+
+-- =====================================================================
 -- 메신저
 -- =====================================================================
 

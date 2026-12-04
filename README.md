@@ -23,6 +23,7 @@ docker compose logs app       # "설치 토큰" 확인
 | 백업 | `docker compose stop` 후 `data/` 폴더 복사 |
 | 로그 | `docker compose logs -f app` |
 
+- 업무 기능 추가 이전에 설치한 서버 : sql/schema.sql 의 "업무" 구획(TBL_PROJECT ~ TBL_TASK_FILE) CREATE 문만 DB 에서 한 번 실행
 - 보존 데이터는 전부 `data/` 아래 (DB, 설정, 첨부, 업로드)
 - HTTPS 는 앞단에 nginx·Caddy 등 리버스 프록시를 두고 8080 으로 넘기는 방식 권장
 - 배포 zip 만들기 : `sh docker/make-package.sh` → `dist/`
