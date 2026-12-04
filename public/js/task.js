@@ -67,10 +67,10 @@ var TaskModal = (function ($) {
         });
     }
 
-    // 권한에 맞게 입력 칸 잠금
+    // 권한에 맞게 입력 칸 잠금 (댓글 입력은 볼 수 있으면 항상 가능하므로 제외)
     function applyPermission(bNew, bProject) {
         var bEdit = oState.bEdit;
-        $form.find('input[type=text], input[type=date], textarea, #taskPriority, #taskAssign, #taskShare, .task-notify').prop('disabled', !bEdit);
+        $form.find('input[type=text], input[type=date], textarea, #taskPriority, #taskAssign, #taskShare, .task-notify').not('#taskCommentInput').prop('disabled', !bEdit);
         $('#taskStatus').prop('disabled', !(bEdit ? oState.bMove || bNew : oState.bMove));
         $('#btnTaskSave').toggle(bEdit || oState.bMove);
         $('#btnTaskDelete').toggle(!bNew && oState.bDelete);
