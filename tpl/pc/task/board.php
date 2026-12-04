@@ -43,7 +43,7 @@ use App\func\CommonClass As C;
             <?php } ?>
         </div>
         <?php if ($bClosed) { ?>
-        <div class="alert alert-secondary py-2">종료된 프로젝트입니다. 보기만 가능합니다.</div>
+        <div class="alert alert-secondary py-2">종료된 프로젝트입니다. 새 업무 추가와 드래그 이동은 할 수 없습니다.</div>
         <?php } ?>
 
         <div class="row <?= $bEditable ? '' : 'kb-readonly' ?>" id="kanban">

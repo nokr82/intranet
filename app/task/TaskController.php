@@ -370,7 +370,7 @@ Class TaskController extends BaseController
 
         $aProject = $this->getManageableOrFail( intval( CommonClass::getRequest('nIdx') ) );
 
-        if (!$this->oProjectModel->remove( intval( $aProject['nIdx'] ) )) {
+        if (!$this->oProjectModel->removeProject( intval( $aProject['nIdx'] ) )) {
             $this->fail( '삭제에 실패했습니다.' );
         }
 
@@ -639,7 +639,7 @@ Class TaskController extends BaseController
         if ($txContent === '' || mb_strlen( $txContent ) > 2000) {
             $this->fail( '댓글은 1~2000자로 입력해 주세요.' );
         }
-        if ($this->oCommentModel->insert( intval( $aTask['nIdx'] ), intval( $this->aMember['nIdx'] ), $txContent ) < 1) {
+        if ($this->oCommentModel->insertComment( intval( $aTask['nIdx'] ), intval( $this->aMember['nIdx'] ), $txContent ) < 1) {
             $this->fail( '댓글 저장에 실패했습니다.' );
         }
 
@@ -663,7 +663,7 @@ Class TaskController extends BaseController
         if ($aTask === null || !TaskPolicy::canDeleteComment( $aTask, $aComment, $this->aMember )) {
             $this->fail( '댓글을 삭제할 권한이 없습니다.' );
         }
-        if (!$this->oCommentModel->remove( intval( $aComment['nIdx'] ) )) {
+        if (!$this->oCommentModel->removeComment( intval( $aComment['nIdx'] ) )) {
             $this->fail( '삭제에 실패했습니다.' );
         }
 
@@ -813,6 +813,7 @@ Class TaskController extends BaseController
 
         CommonClass::jsonOut( [ 'result' => true ] );
     }
+
     /**
      * 첨부 올리기 (업무 내용을 수정할 수 있는 사람) — 즉시 업로드, 실패도 JSON
      * 입력 : nTaskIdx, aFile[] (multipart)
@@ -848,7 +849,7 @@ Class TaskController extends BaseController
             }
 
             if (move_uploaded_file( $aFile['tmp_name'], $this->cFileDir.$cSave )
-                && $this->oFileModel->insert( $nTask, intval( $this->aMember['nIdx'] ), $aFile['name'], $cSave, intval( $aFile['size'] ) ) > 0) {
+                && $this->oFileModel->insertFile( $nTask, intval( $this->aMember['nIdx'] ), $aFile['name'], $cSave, intval( $aFile['size'] ) ) > 0) {
                 continue;
             }
             if (is_file( $this->cFileDir.$cSave )) {
@@ -881,7 +882,7 @@ Class TaskController extends BaseController
         if ($aTask === null || !TaskPolicy::canView( $aTask, $this->aMember ) || !TaskPolicy::canDeleteFile( $aTask, $aFile, $this->aMember )) {
             $this->fail( '파일을 삭제할 권한이 없습니다.' );
         }
-        if (!$this->oFileModel->remove( intval( $aFile['nIdx'] ) )) {
+        if (!$this->oFileModel->removeFile( intval( $aFile['nIdx'] ) )) {
             $this->fail( '삭제에 실패했습니다.' );
         }
 
@@ -1078,6 +1079,7 @@ Class TaskController extends BaseController
             $this->notifyDone( intval( $aTask['nIdx'] ), $emStatus );
         }
     }
+
     /**
      * DONE 으로 새로 바뀐 경우 완료 알림 (실패해도 상태 변경 결과에는 영향 없음)
      */
@@ -1097,6 +1099,7 @@ Class TaskController extends BaseController
             // 알림 실패는 무시
         }
     }
+
     /**
      * 볼 수 있는 프로젝트 (없거나 권한 없으면 JSON 실패 응답 후 종료)
      */

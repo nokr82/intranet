@@ -116,7 +116,7 @@ $fnPostList = function ($aRows, $cEmpty) {
                 <?php } else { ?>
                 <ul class="list-group list-group-flush small">
                     <?php foreach ($aRecentDone As $aDone) {
-                        $cWho = $aDone['cAssignName'].( (intval($nDoneDept) == 0 || intval($nDoneDept) != $nMyDept) && $aDone['cAssignDeptName'] != '' ? ' ('.$aDone['cAssignDeptName'].')' : '' );
+                        $cWho = ( $aDone['cAssignName'] != '' ? $aDone['cAssignName'] : '미지정' ).( (intval($nDoneDept) == 0 || intval($nDoneDept) != $nMyDept) && $aDone['cAssignDeptName'] != '' ? ' ('.$aDone['cAssignDeptName'].')' : '' );
                     ?>
                     <li class="list-group-item px-3 py-2 d-flex align-items-center">
                         <span class="text-truncate mr-2">
@@ -154,7 +154,7 @@ document.addEventListener('DOMContentLoaded', function () {
             }
             var $ul = $('<ul class="list-group list-group-flush small"></ul>');
             $.each(oRes.aList, function (i, oTask) {
-                var cWho  = oTask.cAssignName + ((nDept === 0 || nDept !== nMy) && oTask.cAssignDeptName ? ' (' + oTask.cAssignDeptName + ')' : '');
+                var cWho  = (oTask.cAssignName || '미지정') + ((nDept === 0 || nDept !== nMy) && oTask.cAssignDeptName ? ' (' + oTask.cAssignDeptName + ')' : '');
                 var $tit  = oTask.bLink
                     ? $('<a class="text-dark"></a>').attr('href', '/task/view?nIdx=' + oTask.nIdx).text(oTask.cTitle)
                     : $('<span></span>').text(oTask.cTitle);

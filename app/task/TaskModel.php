@@ -418,7 +418,7 @@ Class TaskModel extends models
                 'cAssignName'     => $aTask['cAssignName'],
                 'cAssignDeptName' => $aTask['cAssignDeptName'],
                 'dtDone'          => $dtDone,
-                'cTime'           => substr( $dtDone, 0, 10 ) == $dToday ? '오늘 '.substr( $dtDone, 11, 5 ) : substr( $dtDone, 5, 5 ),
+                'cTime'           => substr( $dtDone, 0, 10 ) == $dToday ? '오늘 '.substr( $dtDone, 11, 5 ) : str_replace( '-', '/', substr( $dtDone, 5, 5 ) ),
                 'bLink'           => TaskPolicy::canView( $aTask, $aMember ),
             ];
         }

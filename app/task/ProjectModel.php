@@ -179,7 +179,7 @@ Class ProjectModel extends models
     /**
      * 삭제 (논리 삭제)
      */
-    public function remove( int $nIdx ) : bool
+    public function removeProject( int $nIdx ) : bool
     {
         if ($nIdx < 1) {
             return false;

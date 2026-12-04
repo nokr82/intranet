@@ -42,7 +42,7 @@ Class TaskCommentModel extends models
     /**
      * 댓글 등록 → 새 번호 (실패 0)
      */
-    public function insert( int $nTaskIdx, int $nMemberIdx, String $cContent ) : int
+    public function insertComment( int $nTaskIdx, int $nMemberIdx, String $cContent ) : int
     {
         $oDB = $this->connection();
 
@@ -75,7 +75,7 @@ Class TaskCommentModel extends models
     /**
      * 댓글 삭제 (논리 삭제)
      */
-    public function remove( int $nIdx ) : bool
+    public function removeComment( int $nIdx ) : bool
     {
         if ($nIdx < 1) {
             return false;

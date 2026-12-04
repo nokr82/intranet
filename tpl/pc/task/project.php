@@ -127,8 +127,8 @@ document.addEventListener('DOMContentLoaded', function () {
         var $b = $(this);
         $('#projectForm')[0].reset();
         $('#nIdx').val($b.data('idx'));
-        $('#cName').val($b.data('name'));
-        $('#txDesc').val($b.data('desc'));
+        $('#cName').val($b.attr('data-name'));
+        $('#txDesc').val($b.attr('data-desc'));
         $('#projectModalTitle').text('프로젝트 수정');
         $('#scopeGroup').hide();
         $modal.modal('show');

@@ -197,7 +197,18 @@ document.addEventListener('DOMContentLoaded', function () {
                     .append($('<i class="fas fa-download mr-1">'), document.createTextNode('다운로드'))
             );
         } else {
-            $bubble.text(m.txContent);
+            // 업무 링크(/task/view?nIdx=N)만 링크로, 나머지는 텍스트 노드로 (html() 사용 금지)
+            var cText = String(m.txContent), oRe = /\/task\/view\?nIdx=(\d+)/g, nPos = 0, oHit;
+            while ((oHit = oRe.exec(cText)) !== null) {
+                if (oHit.index > nPos) {
+                    $bubble.append(document.createTextNode(cText.substring(nPos, oHit.index)));
+                }
+                $bubble.append($('<a>').attr('href', '/task/view?nIdx=' + oHit[1]).text(oHit[0]));
+                nPos = oHit.index + oHit[0].length;
+            }
+            if (nPos < cText.length) {
+                $bubble.append(document.createTextNode(cText.substring(nPos)));
+            }
         }
 
         var $meta = $('<div class="chat-meta">');

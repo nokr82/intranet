@@ -58,7 +58,7 @@ Class TaskFileModel extends models
     /**
      * 첨부 등록 → 새 번호 (실패 0)
      */
-    public function insert( int $nTaskIdx, int $nMemberIdx, String $cOrgName, String $cSaveName, int $nSize ) : int
+    public function insertFile( int $nTaskIdx, int $nMemberIdx, String $cOrgName, String $cSaveName, int $nSize ) : int
     {
         $oDB = $this->connection();
 
@@ -91,7 +91,7 @@ Class TaskFileModel extends models
     /**
      * 첨부 삭제 : DB 행 삭제 후 실제 파일도 지움
      */
-    public function remove( int $nIdx ) : bool
+    public function removeFile( int $nIdx ) : bool
     {
         $aFile = $this->getFile( $nIdx );
         if ($aFile === null) {

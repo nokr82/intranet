@@ -43,7 +43,7 @@ Class TaskNotifier
 
             $cProject = isset( $aTask['cProjectName'] ) ? trim( (string)$aTask['cProjectName'] ) : '';
             $cText    = '✅ ['.( $cProject !== '' ? $cProject : '개인' ).'] "'.$aTask['cTitle'].'" 업무를 완료했습니다. '
-                      . self::getBaseUrl().'/task/view?nIdx='.$nTaskIdx;
+                      . '/task/view?nIdx='.$nTaskIdx;
         }
         catch (\Throwable $e) {
             return 0;
@@ -65,18 +65,5 @@ Class TaskNotifier
         }
 
         return $nSent;
-    }
-
-    /**
-     * 현재 접속 주소 (scheme://host)
-     * - HTTP_HOST 는 클라이언트가 정하는 헤더 → 허용 문자만 남김
-     */
-    protected static function getBaseUrl() : String
-    {
-        $bHttps = ( isset( $_SERVER['HTTP_X_FORWARDED_PROTO'] ) && strtolower( (string)$_SERVER['HTTP_X_FORWARDED_PROTO'] ) == 'https' )
-               || ( isset( $_SERVER['HTTPS'] ) && $_SERVER['HTTPS'] !== '' && strtolower( (string)$_SERVER['HTTPS'] ) != 'off' );
-        $cHost  = isset( $_SERVER['HTTP_HOST'] ) ? preg_replace( '/[^A-Za-z0-9.:-]/', '', (string)$_SERVER['HTTP_HOST'] ) : '';
-
-        return ( $bHttps ? 'https' : 'http' ).'://'.$cHost;
     }
 }
