@@ -179,4 +179,134 @@ Class TaskModel extends models
 
         return is_array( $aRow ) ? intval( $aRow['nCnt'] ) : 0;
     }
+
+    /**
+     * 업무 수정 (내용 항목만 : 상태는 changeStatus, 프로젝트는 고정)
+     * 허용 키 : cTitle, txContent, emPriority, dDue(null 가능), nAssignIdx, emShare
+     */
+    public function updateTask( int $nIdx, Array $aParam ) : bool
+    {
+        if ($nIdx < 1) {
+            return false;
+        }
+
+        $aAllow = [ 'cTitle', 'txContent', 'emPriority', 'dDue', 'nAssignIdx', 'emShare' ];
+        $aSet   = [];
+        foreach ($aAllow As $cKey) {
+            if (array_key_exists( $cKey, $aParam )) {
+                $aSet[$cKey] = $aParam[$cKey];
+            }
+        }
+        if (COUNT( $aSet ) == 0) {
+            return false;
+        }
+        $aSet['dtUpdate'] = date( 'Y-m-d H:i:s' );
+
+        return $this->connection()->update( 'TBL_TASK', [ 'param' => $aSet, 'where' => [ 'nIdx' => $nIdx ] ] );
+    }
+
+    /**
+     * 업무 삭제 (논리 삭제)
+     */
+    public function removeTask( int $nIdx ) : bool
+    {
+        if ($nIdx < 1) {
+            return false;
+        }
+
+        return $this->connection()->update( 'TBL_TASK', [
+            'param' => [ 'emDel' => 'Y', 'dtUpdate' => date( 'Y-m-d H:i:s' ) ],
+            'where' => [ 'nIdx' => $nIdx ],
+        ] );
+    }
+
+    /**
+     * 완료 알림 받을 사람 번호 목록 (int 배열)
+     */
+    public function getNotifyIdx( int $nTaskIdx ) : Array
+    {
+        if ($nTaskIdx < 1) {
+            return [];
+        }
+
+        try {
+            $aList = $this->connection()->getAll( "
+                SELECT `nMemberIdx` FROM `TBL_TASK_NOTIFY` WHERE `nTaskIdx` = {$nTaskIdx} ORDER BY `nMemberIdx`
+            " );
+        } catch (Exception $e) {
+            return [];
+        }
+
+        $aResult = [];
+        foreach (( is_array( $aList ) ? $aList : [] ) As $aRow) {
+            $aResult[] = intval( $aRow['nMemberIdx'] );
+        }
+
+        return $aResult;
+    }
+
+    /**
+     * 완료 알림 대상 저장 (전부 지우고 다시 넣기)
+     */
+    public function setNotify( int $nTaskIdx, Array $aMemberIdx ) : void
+    {
+        if ($nTaskIdx < 1) {
+            return;
+        }
+
+        $oDB = $this->connection();
+        $oDB->remove( 'TBL_TASK_NOTIFY', [ 'where' => [ 'nTaskIdx' => $nTaskIdx ] ] );
+
+        foreach (array_unique( array_map( 'intval', $aMemberIdx ) ) As $nMemIdx) {
+            if ($nMemIdx > 0) {
+                $oDB->insert( 'TBL_TASK_NOTIFY', [ 'nTaskIdx' => $nTaskIdx, 'nMemberIdx' => $nMemIdx ] );
+            }
+        }
+    }
+
+    /**
+     * 담당자·알림 후보 : 사용 중(emUse='Y') 직원만
+     * 부서 프로젝트 → 그 부서원, 전사 프로젝트·개인(0) → 전 직원
+     * 없는·삭제된 프로젝트, 부서 없는 부서 프로젝트 → 빈 배열
+     * 각 행 : nIdx, cName, cPosition, cDeptName
+     */
+    public function getCandidates( int $nProjectIdx ) : Array
+    {
+        $cWhere = "M.`emUse` = 'Y'";
+
+        if ($nProjectIdx > 0) {
+            try {
+                $aProject = $this->connection()->getRow( "
+                    SELECT `emScope`, `nDeptIdx`, `emDel` FROM `TBL_PROJECT` WHERE `nIdx` = {$nProjectIdx}
+                " );
+            } catch (Exception $e) {
+                return [];
+            }
+
+            if (!is_array( $aProject ) || $aProject['emDel'] == 'Y') {
+                return [];
+            }
+            if ($aProject['emScope'] == 'DEPT') {
+                $nDeptIdx = intval( $aProject['nDeptIdx'] );
+                if ($nDeptIdx < 1) {
+                    return [];
+                }
+                $cWhere .= " AND M.`nDeptIdx` = {$nDeptIdx}";
+            }
+        }
+
+        try {
+            $aList = $this->connection()->getAll( "
+                SELECT    M.`nIdx`, M.`cName`, M.`cPosition`, COALESCE( D.`cName`, '' ) AS `cDeptName`
+                FROM      `TBL_MEMBER` M
+                LEFT JOIN `TBL_DEPT` D ON D.`nIdx` = M.`nDeptIdx`
+                WHERE     {$cWhere}
+                ORDER BY  M.`cName`, M.`nIdx`
+            " );
+        } catch (Exception $e) {
+            return [];
+        }
+
+        return is_array( $aList ) ? $aList : [];
+    }
 }

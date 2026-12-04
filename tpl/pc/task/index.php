@@ -16,7 +16,7 @@ $fnRow = function ( Array $aTask, bool $bDone = false ) use ( $aPriorityName ) {
                    <?= $bDone ? 'checked' : '' ?> <?= $bDone || !$aTask['bMove'] ? 'disabled' : '' ?>>
             <label class="custom-control-label" for="chk_<?= intval( $aTask['nIdx'] ) ?>"></label>
         </div>
-        <span class="task-title mr-auto <?= $bDone ? 'text-muted' : '' ?>" data-idx="<?= intval( $aTask['nIdx'] ) ?>" style="<?= $bDone ? 'text-decoration:line-through;' : '' ?>">
+        <span class="task-title mr-auto <?= $bDone ? 'text-muted' : '' ?>" data-idx="<?= intval( $aTask['nIdx'] ) ?>" style="cursor:pointer;<?= $bDone ? 'text-decoration:line-through;' : '' ?>">
             <?= C::h( $aTask['cTitle'] ) ?>
         </span>
         <span class="text-muted small mr-3"><?= C::h( $cProject ) ?></span>
@@ -33,6 +33,7 @@ $fnRow = function ( Array $aTask, bool $bDone = false ) use ( $aPriorityName ) {
 };
 ?>
 <?php include __DIR__.'/inc/tabs.php'; ?>
+<?php include __DIR__.'/inc/modal.php'; ?>
 
 <div class="card card-outline card-main">
     <div class="card-body">
@@ -41,6 +42,9 @@ $fnRow = function ( Array $aTask, bool $bDone = false ) use ( $aPriorityName ) {
             <div class="input-group">
                 <div class="input-group-prepend"><span class="input-group-text"><i class="fas fa-plus"></i></span></div>
                 <input type="text" class="form-control" id="quickTitle" maxlength="200" placeholder="할 일을 입력하고 Enter">
+                <div class="input-group-append">
+                    <button type="button" class="btn btn-outline-primary" id="btnNewTask">새 업무</button>
+                </div>
             </div>
         </form>
 
@@ -117,7 +121,10 @@ document.addEventListener('DOMContentLoaded', function () {
         $(this).text($box.is(':visible') ? '완료한 업무 숨기기' : '완료한 업무 보기');
     });
 
-    // 업무 제목 클릭 : 상세 모달은 이후 단계에서 연결 (data-idx 사용)
-    $(document).on('click', '.task-title', function () { /* TODO(Task 4) : 상세 모달 열기 */ });
+    // 업무 제목 클릭 : 상세 모달
+    $(document).on('click', '.task-title', function () { TaskModal.open($(this).data('idx')); });
+    $('#btnNewTask').on('click', function () { TaskModal.openNew(0); });
+    // 저장·삭제 후 새로고침 (nOpen 은 떼고)
+    $(document).on('task:changed', function () { location.href = '/task'; });
 });
 </script>
