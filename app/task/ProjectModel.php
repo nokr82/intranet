@@ -74,6 +74,52 @@ Class ProjectModel extends models
     }
 
     /**
+     * 부서 현황용 프로젝트 진행률
+     * 그 부서의 부서 프로젝트 + 그 부서원(사용 중)이 담당한 요약 공개 업무가 있는 전사 프로젝트 (종료·삭제 제외)
+     * 각 행 : P.* , nTotal(삭제 업무 제외 전체), nDone(완료)
+     */
+    public function getDeptProgress( int $nDeptIdx ) : Array
+    {
+        if ($nDeptIdx < 1) {
+            return [];
+        }
+
+        try {
+            $aList = $this->connection()->getAll( "
+                SELECT    P.`nIdx`, P.`cName`, P.`emScope`, P.`nDeptIdx`, P.`emDel`,
+                          ( SELECT COUNT(*) FROM `TBL_TASK` T WHERE T.`nProjectIdx` = P.`nIdx` AND T.`emDel` = 'N' ) AS `nTotal`,
+                          ( SELECT COUNT(*) FROM `TBL_TASK` T WHERE T.`nProjectIdx` = P.`nIdx` AND T.`emDel` = 'N' AND T.`emStatus` = 'DONE' ) AS `nDone`
+                FROM      `TBL_PROJECT` P
+                WHERE     P.`emDel` = 'N' AND P.`emClose` = 'N'
+                  AND     (
+                              ( P.`emScope` = 'DEPT' AND P.`nDeptIdx` = {$nDeptIdx} )
+                           OR ( P.`emScope` = 'COMPANY' AND EXISTS (
+                                  SELECT 1
+                                  FROM   `TBL_TASK` T2
+                                  JOIN   `TBL_MEMBER` M2 ON M2.`nIdx` = T2.`nAssignIdx`
+                                  WHERE  T2.`nProjectIdx` = P.`nIdx` AND T2.`emDel` = 'N'
+                                    AND  M2.`nDeptIdx` = {$nDeptIdx} AND M2.`emUse` = 'Y'
+                              ) )
+                          )
+                ORDER BY  P.`emScope` = 'COMPANY', P.`nIdx` DESC
+                LIMIT     200
+            " );
+        } catch (Exception $e) {
+            return [];
+        }
+
+        $aResult = [];
+        foreach (( is_array( $aList ) ? $aList : [] ) As $aRow) {
+            $aRow['nIdx']   = intval( $aRow['nIdx'] );
+            $aRow['nTotal'] = intval( $aRow['nTotal'] );
+            $aRow['nDone']  = intval( $aRow['nDone'] );
+            $aResult[] = $aRow;
+        }
+
+        return $aResult;
+    }
+
+    /**
      * 프로젝트 등록·수정 → 번호 (실패 0)
      * nIdx = 0 : 등록 (aParam : cName, txDesc, emScope / nDeptIdx = 작성자 부서)
      * nIdx > 0 : 이름·설명만 수정 (범위·부서는 그대로)

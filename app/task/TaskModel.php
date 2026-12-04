@@ -311,6 +311,117 @@ Class TaskModel extends models
     }
 
     /**
+     * 요약 공개 조건 SQL (TaskPolicy::canSummary 와 같은 규칙 : 삭제 아님, 나만 보기 아님, 프로젝트 삭제 아님)
+     * 별칭 T 업무, P 프로젝트가 조인된 쿼리에서 사용
+     */
+    private function summaryCond() : String
+    {
+        return "T.`emDel` = 'N'
+                AND NOT ( T.`nProjectIdx` = 0 AND T.`emShare` = 'N' )
+                AND COALESCE( P.`emDel`, 'N' ) = 'N'";
+    }
+
+    /**
+     * 부서 현황 : 그 부서 사용 중 직원별 건수
+     * 대상 = 담당자가 그 부서원인 요약 공개 업무 (전사 프로젝트 업무 포함)
+     * 지연 = TaskPolicy::isOverdue 와 같은 규칙 (마감일 < 오늘, TODO·DOING)
+     * $dToday : 오늘(Y-m-d), $dWeekStart : 이번 주 월요일(Y-m-d)
+     * 각 행 : nIdx, cName, cPosition, nTodo, nDoing, nHold, nOverdue, nWeekDone
+     */
+    public function getDeptStat( int $nDeptIdx, String $dToday, String $dWeekStart ) : Array
+    {
+        if ($nDeptIdx < 1) {
+            return [];
+        }
+
+        $oDB = $this->connection();
+        // 날짜 형식이 아니면 건수가 틀어지지 않도록 기본값 사용
+        $dToday     = preg_match( '/^\d{4}-\d{2}-\d{2}$/', $dToday ) ? $dToday : date( 'Y-m-d' );
+        $dWeekStart = preg_match( '/^\d{4}-\d{2}-\d{2}$/', $dWeekStart ) ? $dWeekStart : date( 'Y-m-d', strtotime( 'monday this week' ) );
+        $dToday     = $oDB->escapeString( $dToday );
+        $cWeekStart = $oDB->escapeString( $dWeekStart.' 00:00:00' );
+
+        $cOk = "( T.`nIdx` IS NOT NULL AND ".$this->summaryCond()." )";
+
+        try {
+            $aList = $oDB->getAll( "
+                SELECT    M.`nIdx`, M.`cName`, M.`cPosition`,
+                          COALESCE( SUM( CASE WHEN {$cOk} AND T.`emStatus` = 'TODO'  THEN 1 ELSE 0 END ), 0 ) AS `nTodo`,
+                          COALESCE( SUM( CASE WHEN {$cOk} AND T.`emStatus` = 'DOING' THEN 1 ELSE 0 END ), 0 ) AS `nDoing`,
+                          COALESCE( SUM( CASE WHEN {$cOk} AND T.`emStatus` = 'HOLD'  THEN 1 ELSE 0 END ), 0 ) AS `nHold`,
+                          COALESCE( SUM( CASE WHEN {$cOk} AND T.`dDue` IS NOT NULL AND T.`dDue` < '{$dToday}'
+                                               AND T.`emStatus` IN ( 'TODO', 'DOING' ) THEN 1 ELSE 0 END ), 0 ) AS `nOverdue`,
+                          COALESCE( SUM( CASE WHEN {$cOk} AND T.`emStatus` = 'DONE' AND T.`dtDone` >= '{$cWeekStart}' THEN 1 ELSE 0 END ), 0 ) AS `nWeekDone`
+                FROM      `TBL_MEMBER` M
+                LEFT JOIN `TBL_TASK` T    ON T.`nAssignIdx` = M.`nIdx`
+                LEFT JOIN `TBL_PROJECT` P ON P.`nIdx` = T.`nProjectIdx`
+                WHERE     M.`nDeptIdx` = {$nDeptIdx} AND M.`emUse` = 'Y'
+                GROUP BY  M.`nIdx`, M.`cName`, M.`cPosition`
+                ORDER BY  M.`cName`, M.`nIdx`
+            " );
+        } catch (Exception $e) {
+            return [];
+        }
+
+        $aResult = [];
+        foreach (( is_array( $aList ) ? $aList : [] ) As $aRow) {
+            foreach ([ 'nIdx', 'nTodo', 'nDoing', 'nHold', 'nOverdue', 'nWeekDone' ] As $cKey) {
+                $aRow[$cKey] = intval( $aRow[$cKey] );
+            }
+            $aResult[] = $aRow;
+        }
+
+        return $aResult;
+    }
+
+    /**
+     * 사용 중인 직원 한 명 (없거나 사용 안 함이면 null) : nIdx, cName, nDeptIdx
+     */
+    public function getActiveMember( int $nMemberIdx ) : ?Array
+    {
+        if ($nMemberIdx < 1) {
+            return null;
+        }
+
+        try {
+            $aRow = $this->connection()->getRow( "
+                SELECT `nIdx`, `cName`, `nDeptIdx` FROM `TBL_MEMBER` WHERE `nIdx` = {$nMemberIdx} AND `emUse` = 'Y'
+            " );
+        } catch (Exception $e) {
+            return null;
+        }
+
+        return is_array( $aRow ) ? $aRow : null;
+    }
+
+    /**
+     * 그 사람 담당 요약 공개 업무 (미완료 전부 + 최근 30일 완료)
+     * 정렬 : 미완료 먼저 → 마감일 빠른 순 (없음 마지막) → 최근 완료 순
+     */
+    public function getMemberSummary( int $nMemberIdx ) : Array
+    {
+        if ($nMemberIdx < 1) {
+            return [];
+        }
+
+        $cLimit = date( 'Y-m-d H:i:s', strtotime( '-30 days' ) );
+
+        try {
+            $aList = $this->connection()->getAll( $this->selectSql()."
+                WHERE     T.`nAssignIdx` = {$nMemberIdx}
+                  AND     ".$this->summaryCond()."
+                  AND     ( T.`emStatus` <> 'DONE' OR T.`dtDone` >= '{$cLimit}' )
+                ORDER BY  ( T.`emStatus` = 'DONE' ), ( T.`dDue` IS NULL ), T.`dDue`, T.`dtDone` DESC, T.`nIdx`
+                LIMIT     500
+            " );
+        } catch (Exception $e) {
+            return [];
+        }
+
+        return is_array( $aList ) ? $aList : [];
+    }
+
+    /**
      * 프로젝트 칸반 : 상태별 업무 목록
      * 각 칸 nSort ASC, nIdx DESC / 완료 칸은 dtDone DESC 로 $nDoneLimit 건
      * 'nDoneTotal' 키에 완료 전체 건수(필터 적용)를 함께 돌려준다

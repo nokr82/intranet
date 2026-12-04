@@ -1,6 +1,7 @@
 <?php
 namespace App\task;
 
+use App\admin\DeptModel;
 use App\BaseController;
 use App\func\CommonClass;
 use App\task\ProjectModel;
@@ -12,6 +13,8 @@ use App\task\TaskPolicy;
  * 업무 관리
  *   /task                      내 할 일
  *   /task/project              프로젝트 목록
+ *   /task/dept                 부서 현황
+ *   /task/memberTasks          한 사람의 업무 요약 JSON (부서 현황)
  *   /task/quickAddProc         빠른 입력 → 개인 할 일 (ajax POST)
  *   /task/statusProc           상태 변경 (ajax POST)
  *   /task/projectSaveProc      프로젝트 등록·수정 (ajax POST)
@@ -130,6 +133,84 @@ Class TaskController extends BaseController
             'cTab'       => 'project',
             'cFilter'    => $cFilter,
             'aProjectList' => $aList,
+        ] );
+    }
+
+    /**
+     * 부서 현황 (GET nDeptIdx : 없거나 사용 중 부서가 아니면 내 부서, 내 부서가 없으면 첫 부서)
+     * 부서 선택은 전 직원 가능 (읽기 전용 요약)
+     */
+    public function dept()
+    {
+        $aDeptList = ( new DeptModel() )->getList( true );
+        $nDeptIdx  = intval( CommonClass::getRequest('nDeptIdx') );
+        $aDeptIdx  = array_map( 'intval', array_column( $aDeptList, 'nIdx' ) );
+
+        if (!in_array( $nDeptIdx, $aDeptIdx, true )) {
+            $nMyDept  = intval( $this->aMember['nDeptIdx'] ?? 0 );
+            $nDeptIdx = in_array( $nMyDept, $aDeptIdx, true ) ? $nMyDept : ( COUNT( $aDeptIdx ) > 0 ? $aDeptIdx[0] : 0 );
+        }
+
+        $cDeptName = '';
+        foreach ($aDeptList As $aDept) {
+            if (intval( $aDept['nIdx'] ) == $nDeptIdx) {
+                $cDeptName = $aDept['cName'];
+            }
+        }
+
+        $aStat     = $this->oTaskModel->getDeptStat( $nDeptIdx, date( 'Y-m-d' ), date( 'Y-m-d', strtotime( 'monday this week' ) ) );
+        $aProgress = $this->oProjectModel->getDeptProgress( $nDeptIdx );
+
+        // 프로젝트명 링크는 볼 권한이 있을 때만
+        foreach ($aProgress As $nKey => $aProject) {
+            $aProgress[$nKey]['bLink'] = TaskPolicy::canViewProject( $aProject, $this->aMember );
+        }
+
+        $this->layout( 'pc/task/dept', [
+            'cPageTitle' => '업무',
+            'cTab'       => 'dept',
+            'aDeptList'  => $aDeptList,
+            'nDeptIdx'   => $nDeptIdx,
+            'cDeptName'  => $cDeptName,
+            'aStat'      => $aStat,
+            'aProgress'  => $aProgress,
+            'aPageJs'    => [ '/js/task.js?v=1' ],
+        ] );
+    }
+
+    /**
+     * 그 사람의 업무 목록 JSON (부서 현황 이름 클릭용, 요약 공개 업무만)
+     * 입력 : nMemberIdx
+     * 각 행 : nIdx, cTitle, cProjectName, emStatus, dDue, dtDone, bOverdue, bLink(상세 볼 권한)
+     */
+    public function memberTasks()
+    {
+        $aTarget = $this->oTaskModel->getActiveMember( $this->reqInt( 'nMemberIdx' ) );
+        if ($aTarget === null) {
+            $this->fail( '없는 직원이거나 사용 중이 아닙니다.' );
+        }
+
+        $dToday = date( 'Y-m-d' );
+        $aRows  = [];
+
+        foreach ($this->oTaskModel->getMemberSummary( intval( $aTarget['nIdx'] ) ) As $aTask) {
+            $aRows[] = [
+                'nIdx'         => intval( $aTask['nIdx'] ),
+                'cTitle'       => $aTask['cTitle'],
+                'cProjectName' => $aTask['cProjectName'] != '' ? $aTask['cProjectName'] : '개인',
+                'emStatus'     => $aTask['emStatus'],
+                'cStatusName'  => TaskModel::$aStatusName[ $aTask['emStatus'] ] ?? '',
+                'dDue'         => $aTask['dDue'] ? $aTask['dDue'] : '',
+                'dtDone'       => $aTask['dtDone'] ? $aTask['dtDone'] : '',
+                'bOverdue'     => TaskPolicy::isOverdue( $aTask, $dToday ),
+                'bLink'        => TaskPolicy::canView( $aTask, $this->aMember ),
+            ];
+        }
+
+        CommonClass::jsonOut( [
+            'result'  => true,
+            'cName'   => $aTarget['cName'],
+            'aTask'   => $aRows,
         ] );
     }
 
