@@ -72,8 +72,17 @@ use App\task\TaskModel;
                         <div class="border rounded p-2" id="taskNotifyList" style="max-height:140px; overflow-y:auto;"></div>
                     </div>
 
-                    <!-- 첨부 : Task 7 에서 채움 -->
-                    <div id="taskFileBox" style="display:none;"></div>
+                    <!-- 첨부 : 저장된 업무에서만 즉시 업로드 (목록은 task.js 가 채움) -->
+                    <div class="form-group" id="taskFileBox">
+                        <label>첨부 <span class="badge badge-light" id="taskFileCnt">0</span></label>
+                        <div class="small text-muted" id="taskFileNew" style="display:none;">저장 후 첨부할 수 있습니다.</div>
+                        <ul class="list-unstyled mb-2" id="taskFileList"></ul>
+                        <div id="taskFileAdd" style="display:none;">
+                            <input type="file" id="taskFileInput" multiple style="display:none;">
+                            <button type="button" class="btn btn-sm btn-outline-secondary" id="btnTaskFile"><i class="fas fa-paperclip"></i> 파일 첨부</button>
+                            <span class="small text-muted ml-2" id="taskFileMsg"></span>
+                        </div>
+                    </div>
 
                     <!-- 댓글 (저장된 업무에서만) -->
                     <div id="taskCommentBox" style="display:none;">

@@ -4,6 +4,7 @@ namespace App\task;
 use App\BaseController;
 use App\func\CommonClass;
 use App\task\ProjectModel;
+use App\task\TaskFileModel;
 use App\task\TaskModel;
 use App\task\TaskPolicy;
 
@@ -27,13 +28,18 @@ use App\task\TaskPolicy;
  *   /task/board                프로젝트 칸반
  *   /task/boardData            칸반 데이터 JSON
  *   /task/moveProc             칸반 카드 이동 (ajax POST)
+ *   /task/fileUpload           첨부 올리기 (ajax POST, multipart)
+ *   /task/fileDelete           첨부 삭제 (ajax POST)
+ *   /task/download             첨부 내려받기
  */
 Class TaskController extends BaseController
 {
     protected $oProjectModel;
     protected $oTaskModel;
     protected $oCommentModel;
+    protected $oFileModel;
     protected $aMember;
+    protected $cFileDir;
 
     public function __construct()
     {
@@ -44,6 +50,8 @@ Class TaskController extends BaseController
         $this->oProjectModel = new ProjectModel();
         $this->oTaskModel    = new TaskModel();
         $this->oCommentModel = new TaskCommentModel();
+        $this->oFileModel    = new TaskFileModel();
+        $this->cFileDir      = __DIR__.'/../../files/task/';
         $this->aMember       = $this->viewClass->__getShareDataVal('member');
     }
 
@@ -306,7 +314,7 @@ Class TaskController extends BaseController
             'aComment'   => $this->commentList( $aTask ),
             'aNotify'    => $this->oTaskModel->getNotifyIdx( intval( $aTask['nIdx'] ) ),
             'aCandidate' => $this->oTaskModel->getCandidates( intval( $aTask['nProjectIdx'] ) ),
-            'aFile'      => [],
+            'aFile'      => $this->fileList( $aTask ),
             'bEdit'      => TaskPolicy::canEdit( $aTask, $this->aMember ),
             'bMove'      => TaskPolicy::canMove( $aTask, $this->aMember ),
             'bDelete'    => TaskPolicy::canDelete( $aTask, $this->aMember ),
@@ -637,6 +645,7 @@ Class TaskController extends BaseController
                     'emPriority'  => $aTask['emPriority'],
                     'dDue'        => $aTask['dDue'] ? $aTask['dDue'] : '',
                     'bOverdue'    => TaskPolicy::isOverdue( $aTask, $dToday ),
+                    'nFileCnt'    => intval( $aTask['nFileCnt'] ),
                 ];
             }
         }
@@ -695,13 +704,212 @@ Class TaskController extends BaseController
             }
         }
 
-        $this->oTaskModel->reorder( intval( $aProject['nIdx'] ), $emStatus, $aOrder );
+        // 필터로 일부 카드만 보이는 상태에서는 aOrder 가 비어 옴 → 순서 저장 생략
+        if (COUNT( $aOrder ) > 0) {
+            $this->oTaskModel->reorder( intval( $aProject['nIdx'] ), $emStatus, $aOrder );
+        }
 
         CommonClass::jsonOut( [ 'result' => true ] );
     }
+    /**
+     * 첨부 올리기 (업무 내용을 수정할 수 있는 사람) — 즉시 업로드, 실패도 JSON
+     * 입력 : nTaskIdx, aFile[] (multipart)
+     */
+    public function fileUpload()
+    {
+        $this->checkPost();
+
+        $aTask = $this->getViewableOrFail( $this->reqInt( 'nTaskIdx' ) );
+        if (!TaskPolicy::canAttach( $aTask, $this->aMember )) {
+            $this->fail( '첨부를 올릴 권한이 없습니다.' );
+        }
+
+        $aConf   = CommonClass::getConfig( 'site' );
+        $aUpload = $this->collectUploads( $aConf );
+        $nTask   = intval( $aTask['nIdx'] );
+
+        if (COUNT( $aUpload ) < 1) {
+            $this->fail( '올릴 파일을 선택해 주세요.' );
+        }
+        if ($this->oFileModel->count( $nTask ) + COUNT( $aUpload ) > $aConf['nFileMaxCnt']) {
+            $this->fail( '첨부는 업무 1개당 '.$aConf['nFileMaxCnt'].'개까지 올릴 수 있습니다.' );
+        }
+
+        // 저장 : files/task/YYYYMM/랜덤.dat (확장자를 .dat 로 바꿔 저장)
+        $aFail = [];
+        foreach ($aUpload As $aFile) {
+            $cSub  = date( 'Ym' );
+            $cSave = $cSub.'/'.bin2hex( random_bytes( 16 ) ).'.dat';
+
+            if (!is_dir( $this->cFileDir.$cSub )) {
+                @mkdir( $this->cFileDir.$cSub, 0755, true );
+            }
+
+            if (move_uploaded_file( $aFile['tmp_name'], $this->cFileDir.$cSave )
+                && $this->oFileModel->insert( $nTask, intval( $this->aMember['nIdx'] ), $aFile['name'], $cSave, intval( $aFile['size'] ) ) > 0) {
+                continue;
+            }
+            if (is_file( $this->cFileDir.$cSave )) {
+                @unlink( $this->cFileDir.$cSave );
+            }
+            $aFail[] = $aFile['name'];
+        }
+
+        if (COUNT( $aFail ) > 0) {
+            $this->fail( '첨부 저장에 실패했습니다. files 폴더 권한을 확인하세요. ('.implode( ', ', $aFail ).')' );
+        }
+
+        CommonClass::jsonOut( [ 'result' => true, 'aFile' => $this->fileList( $aTask ) ] );
+    }
+
+    /**
+     * 첨부 삭제 (올린 사람 · 업무 작성자 · 관리자)
+     * 입력 : nIdx (첨부 번호)
+     */
+    public function fileDelete()
+    {
+        $this->checkPost();
+
+        $aFile = $this->oFileModel->getFile( $this->reqInt( 'nIdx' ) );
+        if ($aFile === null) {
+            $this->fail( '없는 파일입니다.' );
+        }
+
+        $aTask = $this->oTaskModel->getTask( intval( $aFile['nTaskIdx'] ) );
+        if ($aTask === null || !TaskPolicy::canView( $aTask, $this->aMember ) || !TaskPolicy::canDeleteFile( $aTask, $aFile, $this->aMember )) {
+            $this->fail( '파일을 삭제할 권한이 없습니다.' );
+        }
+        if (!$this->oFileModel->remove( intval( $aFile['nIdx'] ) )) {
+            $this->fail( '삭제에 실패했습니다.' );
+        }
+
+        CommonClass::jsonOut( [ 'result' => true, 'aFile' => $this->fileList( $aTask ) ] );
+    }
+
+    /**
+     * 첨부 내려받기 (업무를 볼 수 있는 사람, PHP 가 파일을 전달)
+     * 입력 : nIdx (첨부 번호)
+     */
+    public function download()
+    {
+        $aFile = $this->oFileModel->getFile( intval( CommonClass::getRequest( 'nIdx' ) ) );
+        if ($aFile === null) {
+            CommonClass::alertMove( '파일을 찾을 수 없습니다.' );
+        }
+
+        $aTask = $this->oTaskModel->getTask( intval( $aFile['nTaskIdx'] ) );
+        if ($aTask === null || !TaskPolicy::canView( $aTask, $this->aMember )) {
+            CommonClass::alertMove( '파일을 받을 권한이 없습니다.' );
+        }
+
+        // 저장 경로 검증 (YYYYMM/32자리.dat 형식만) → ../ 경로 조작 차단
+        if (!preg_match( '#^\d{6}/[a-f0-9]{32}\.dat$#', $aFile['cSaveName'] ) || !is_file( $this->cFileDir.$aFile['cSaveName'] )) {
+            CommonClass::alertMove( '파일이 서버에 없습니다. 관리자에게 문의하세요.' );
+        }
+
+        $this->oFileModel->addDown( intval( $aFile['nIdx'] ) );
+
+        $cPath = $this->cFileDir.$aFile['cSaveName'];
+        $cName = $aFile['cOrgName'];
+
+        // 출력 버퍼 비우기 (파일 앞에 공백 등이 섞이면 파일이 깨짐)
+        while (ob_get_level() > 0) { ob_end_clean(); }
+
+        header( 'Content-Type: application/octet-stream' );
+        header( 'X-Content-Type-Options: nosniff' );      // 브라우저가 내용을 보고 html 로 실행하는 것 방지
+        // 한글 파일명 : filename*=UTF-8'' 방식 (최신 브라우저), filename 은 구형 호환용
+        header( "Content-Disposition: attachment; filename=\"".str_replace( '"', '', rawurlencode( $cName ) )."\"; filename*=UTF-8''".rawurlencode( $cName ) );
+        header( 'Content-Length: '.filesize( $cPath ) );
+        header( 'Cache-Control: private, no-cache' );
+
+        readfile( $cPath );
+        exit;
+    }
+
     /* =====================================================================
      * 내부 함수
      * ===================================================================== */
+
+    /**
+     * 첨부 목록 + 삭제 가능 여부 (bDelete)
+     */
+    protected function fileList( Array $aTask ) : Array
+    {
+        $aList = $this->oFileModel->getList( intval( $aTask['nIdx'] ) );
+
+        foreach ($aList As $nKey => $aFile) {
+            $aList[$nKey]['nIdx']       = intval( $aFile['nIdx'] );
+            $aList[$nKey]['nSize']      = intval( $aFile['nSize'] );
+            $aList[$nKey]['nMemberIdx'] = intval( $aFile['nMemberIdx'] );
+            $aList[$nKey]['bDelete']    = TaskPolicy::canDeleteFile( $aTask, $aFile, $this->aMember );
+        }
+
+        return $aList;
+    }
+
+    /**
+     * 첨부 파일 모으기 + 검사 (BoardController::collectUploads 와 같은 규칙, 문제 시 JSON 실패)
+     */
+    protected function collectUploads( Array $aConf ) : Array
+    {
+        $aResult = [];
+
+        if (!isset( $_FILES['aFile'] ) || !is_array( $_FILES['aFile']['name'] )) {
+            return $aResult;
+        }
+
+        $nCnt = COUNT( $_FILES['aFile']['name'] );
+
+        for ($i = 0; $i < $nCnt; $i++) {
+            $nError = $_FILES['aFile']['error'][$i];
+
+            if ($nError == UPLOAD_ERR_NO_FILE) {
+                continue;
+            }
+
+            $cName = CommonClass::cleanFileName( (string)$_FILES['aFile']['name'][$i] );
+
+            if ($nError != UPLOAD_ERR_OK || !is_uploaded_file( $_FILES['aFile']['tmp_name'][$i] )) {
+                $this->fail( "[{$cName}] 업로드에 실패했습니다.".$this->uploadErrorMsg( $nError ) );
+            }
+
+            if ($_FILES['aFile']['size'][$i] > $aConf['nFileMaxSize']) {
+                $this->fail( "[{$cName}] 파일은 ".round( $aConf['nFileMaxSize'] / 1048576 ).'MB 이하만 올릴 수 있습니다.' );
+            }
+
+            // 확장자 검사 : 이름에 들어간 모든 점 뒤 조각 확인 (file.php.jpg 같은 이중 확장자 대비)
+            $aPart = explode( '.', strtolower( $cName ) );
+            array_shift( $aPart );
+            foreach ($aPart As $cExt) {
+                if (in_array( $cExt, $aConf['aFileDenyExt'], true )) {
+                    $this->fail( "[{$cName}] 올릴 수 없는 파일 형식입니다." );
+                }
+            }
+
+            $aResult[] = [
+                'name'     => $cName,
+                'tmp_name' => $_FILES['aFile']['tmp_name'][$i],
+                'size'     => $_FILES['aFile']['size'][$i],
+            ];
+        }
+
+        return $aResult;
+    }
+
+    /**
+     * 업로드 에러 코드 → 안내 문구
+     */
+    protected function uploadErrorMsg( $nError ) : String
+    {
+        switch ($nError) {
+            case UPLOAD_ERR_INI_SIZE  :
+            case UPLOAD_ERR_FORM_SIZE : return ' (서버 업로드 용량 제한 초과 : php.ini upload_max_filesize 확인)';
+            case UPLOAD_ERR_PARTIAL   : return ' (전송이 중간에 끊겼습니다)';
+            case UPLOAD_ERR_NO_TMP_DIR:
+            case UPLOAD_ERR_CANT_WRITE: return ' (서버 임시 폴더 문제)';
+        }
+        return '';
+    }
 
     /**
      * 문자열 요청 값 (배열 등 문자열이 아니면 실패 응답 후 종료)

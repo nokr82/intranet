@@ -8,7 +8,8 @@
  */
 var TaskModal = (function ($) {
     var $modal, $form;
-    var oState = { bEdit: false, bMove: false, bDelete: false, nIdx: 0 };
+    var oState = { bEdit: false, bMove: false, bDelete: false, bAttach: false, nIdx: 0 };
+    var bFileDirty = false;     // 첨부 변경 → 모달을 닫을 때 화면 새로고침
 
     function pad(n) { return (n < 10 ? '0' : '') + n; }
 
@@ -67,6 +68,51 @@ var TaskModal = (function ($) {
         });
     }
 
+    // 파일 크기 표기
+    function fileSize(n) {
+        if (n >= 1048576) { return (n / 1048576).toFixed(1) + 'MB'; }
+        if (n >= 1024) { return Math.round(n / 1024) + 'KB'; }
+        return n + 'B';
+    }
+
+    // 첨부 목록 그리기 (파일명은 .text() 로만)
+    function renderFiles(aFile) {
+        var $ul = $('#taskFileList').empty();
+        $('#taskFileCnt').text(aFile.length);
+
+        $.each(aFile, function (i, o) {
+            var $li = $('<li class="mb-1 task-file">').attr('data-idx', o.nIdx);
+            $li.append($('<i class="fas fa-paperclip text-muted mr-1">'));
+            $li.append($('<a>').attr('href', '/task/download?nIdx=' + encodeURIComponent(o.nIdx)).text(o.cOrgName));
+            $li.append($('<span class="text-muted small ml-2">').text(fileSize(o.nSize)));
+            if (o.bDelete) {
+                $li.append($('<a href="#" class="text-danger small ml-2 task-file-del">').text('삭제'));
+            }
+            $ul.append($li);
+        });
+    }
+
+    // 파일 선택 즉시 업로드
+    function uploadFiles() {
+        var oInput = $('#taskFileInput')[0];
+        if (!oInput.files || oInput.files.length == 0) { return; }
+
+        var oData = new FormData();
+        oData.append('nTaskIdx', $('#taskIdx').val());
+        $.each(oInput.files, function (i, oFile) { oData.append('aFile[]', oFile); });
+
+        $('#btnTaskFile').prop('disabled', true);
+        $('#taskFileMsg').text('올리는 중...');
+        $.ajax({ url: '/task/fileUpload', type: 'POST', data: oData, processData: false, contentType: false, dataType: 'json' }).done(function (oRes) {
+            if (oRes.result) { renderFiles(oRes.aFile); bFileDirty = true; }
+            else { alert(oRes.msg); }
+        }).fail(fail).always(function () {
+            $('#btnTaskFile').prop('disabled', false);
+            $('#taskFileMsg').text('');
+            $('#taskFileInput').val('');
+        });
+    }
+
     // 권한에 맞게 입력 칸 잠금 (댓글 입력은 볼 수 있으면 항상 가능하므로 제외)
     function applyPermission(bNew, bProject) {
         var bEdit = oState.bEdit;
@@ -78,6 +124,8 @@ var TaskModal = (function ($) {
         $('#taskShareBox').toggle(!bProject);
         $('#taskNotifyBox').toggle(bEdit);
         $('#taskCommentBox').toggle(!bNew);
+        $('#taskFileNew').toggle(bNew);
+        $('#taskFileAdd').toggle(!bNew && oState.bAttach);
     }
 
     function resetForm() {
@@ -86,6 +134,10 @@ var TaskModal = (function ($) {
         $('#taskProjectIdx').val(0);
         $('#taskCommentList').empty();
         $('#taskCommentInput').val('');
+        $('#taskFileList').empty();
+        $('#taskFileCnt').text(0);
+        $('#taskFileInput').val('');
+        bFileDirty = false;
         $('#taskProjectName').text('');
     }
 
@@ -116,7 +168,7 @@ var TaskModal = (function ($) {
 
             var o = oRes.aTask;
             resetForm();
-            oState = { bEdit: oRes.bEdit, bMove: oRes.bMove, bDelete: oRes.bDelete, nIdx: o.nIdx };
+            oState = { bEdit: oRes.bEdit, bMove: oRes.bMove, bDelete: oRes.bDelete, bAttach: oRes.bAttach, nIdx: o.nIdx };
 
             $('#taskIdx').val(o.nIdx);
             $('#taskProjectIdx').val(o.nProjectIdx);
@@ -130,6 +182,7 @@ var TaskModal = (function ($) {
             $('#taskShare').prop('checked', o.emShare == 'Y');
             fillCandidates(oRes.aCandidate, o.nAssignIdx, o.cAssignName, oRes.aNotify);
             renderComments(oRes.aComment);
+            renderFiles(oRes.aFile);
             applyPermission(false, o.nProjectIdx > 0);
             $modal.modal('show');
         }).fail(fail);
@@ -152,7 +205,7 @@ var TaskModal = (function ($) {
 
         $('#btnTaskSave').prop('disabled', true);
         $.post('/task/saveProc', $.param(aData), null, 'json').done(function (oRes) {
-            if (oRes.result) { $modal.modal('hide'); changed(); }
+            if (oRes.result) { bFileDirty = false; $modal.modal('hide'); changed(); }
             else { alert(oRes.msg); }
         }).fail(fail).always(function () { $('#btnTaskSave').prop('disabled', false); });
     }
@@ -160,7 +213,7 @@ var TaskModal = (function ($) {
     function remove() {
         if (!confirm('이 업무를 삭제할까요?')) { return; }
         $.post('/task/deleteProc', { nIdx: $('#taskIdx').val() }, null, 'json').done(function (oRes) {
-            if (oRes.result) { $modal.modal('hide'); changed(); }
+            if (oRes.result) { bFileDirty = false; $modal.modal('hide'); changed(); }
             else { alert(oRes.msg); }
         }).fail(fail);
     }
@@ -181,10 +234,21 @@ var TaskModal = (function ($) {
         if ($modal.length == 0) { return; }
 
         $form.on('submit', save);
+        $modal.on('hidden.bs.modal', function () { if (bFileDirty) { bFileDirty = false; changed(); } });
         $('#btnTaskDelete').on('click', remove);
         $('#btnTaskComment').on('click', addComment);
         $('#taskCommentInput').on('keydown', function (e) {
             if (e.which == 13) { e.preventDefault(); addComment(); }
+        });
+        $('#btnTaskFile').on('click', function () { $('#taskFileInput').trigger('click'); });
+        $('#taskFileInput').on('change', uploadFiles);
+        $('#taskFileList').on('click', '.task-file-del', function (e) {
+            e.preventDefault();
+            if (!confirm('첨부 파일을 삭제할까요?')) { return; }
+            $.post('/task/fileDelete', { nIdx: $(this).closest('.task-file').data('idx') }, null, 'json').done(function (oRes) {
+                if (oRes.result) { renderFiles(oRes.aFile); bFileDirty = true; }
+                else { alert(oRes.msg); }
+            }).fail(fail);
         });
         $('#taskCommentList').on('click', '.task-comment-del', function (e) {
             e.preventDefault();

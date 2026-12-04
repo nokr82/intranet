@@ -74,7 +74,9 @@ document.addEventListener('DOMContentLoaded', function () {
     function makeCard(o) {
         var $c = $('<div class="kb-card">').attr('data-idx', o.nIdx);
         if (o.bOverdue) { $c.addClass('kb-overdue'); }
-        $c.append($('<div class="kb-title font-weight-bold">').text(o.cTitle));
+        var $t = $('<div class="kb-title font-weight-bold">').text(o.cTitle);
+        if (o.nFileCnt > 0) { $t.append(' ').append('<i class="fas fa-paperclip text-muted small"></i>'); }
+        $c.append($t);
 
         var $meta = $('<div class="small text-muted mt-1 d-flex align-items-center">');
         $meta.append($('<span class="mr-2">').text(o.cAssignName ? o.cAssignName : '미지정'));
@@ -111,7 +113,10 @@ document.addEventListener('DOMContentLoaded', function () {
         if (evt.from === evt.to && evt.oldIndex === evt.newIndex) { return; }
         var $to = $(evt.to);
         var cStatus = $to.data('status');
-        var aOrder = $to.children('.kb-card').map(function () { return $(this).data('idx'); }).get();
+        // 필터로 일부 카드만 보일 때는 숨은 카드와 순서가 엇갈리므로 칸 이동(상태 변경)만 하고 순서는 보내지 않음
+        var bFilter = $('#fltAssign').val() != '0' || $('#fltPriority').val() !== '';
+        if (bFilter && evt.from === evt.to) { load(); return; }
+        var aOrder = bFilter ? [] : $to.children('.kb-card').map(function () { return $(this).data('idx'); }).get();
 
         $.post('/task/moveProc', { nIdx: $(evt.item).data('idx'), emStatus: cStatus, aOrder: aOrder }, null, 'json').done(function (oRes) {
             if (!oRes.result) { alert(oRes.msg); }
