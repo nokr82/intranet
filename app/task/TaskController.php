@@ -178,7 +178,7 @@ Class TaskController extends BaseController
         }
 
         if ($this->oTaskModel->changeStatus( $nIdx, $emStatus )) {
-            // DONE 으로 새로 바뀐 경우 : 완료 알림 (Task 6)
+            $this->notifyDone( $nIdx, $emStatus );
         }
 
         CommonClass::jsonOut( [ 'result' => true ] );
@@ -691,7 +691,7 @@ Class TaskController extends BaseController
 
         if ($emStatus != $aTask['emStatus']) {
             if ($this->oTaskModel->changeStatus( $nIdx, $emStatus )) {
-                // DONE 으로 새로 바뀐 경우 : 완료 알림 (Task 6)
+                $this->notifyDone( $nIdx, $emStatus );
             }
         }
 
@@ -765,7 +765,26 @@ Class TaskController extends BaseController
         }
 
         if ($this->oTaskModel->changeStatus( intval( $aTask['nIdx'] ), $emStatus )) {
-            // DONE 으로 새로 바뀐 경우 : 완료 알림 (Task 6)
+            $this->notifyDone( intval( $aTask['nIdx'] ), $emStatus );
+        }
+    }
+    /**
+     * DONE 으로 새로 바뀐 경우 완료 알림 (실패해도 상태 변경 결과에는 영향 없음)
+     */
+    protected function notifyDone( int $nIdx, String $emStatus ) : void
+    {
+        if ($emStatus != 'DONE') {
+            return;
+        }
+
+        try {
+            $aTask = $this->oTaskModel->getTask( $nIdx );
+            if ($aTask !== null) {
+                TaskNotifier::sendDone( $aTask, $this->aMember );
+            }
+        }
+        catch (\Throwable $e) {
+            // 알림 실패는 무시
         }
     }
     /**
