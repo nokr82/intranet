@@ -309,4 +309,84 @@ Class TaskModel extends models
 
         return is_array( $aList ) ? $aList : [];
     }
+
+    /**
+     * 프로젝트 칸반 : 상태별 업무 목록
+     * 각 칸 nSort ASC, nIdx DESC / 완료 칸은 dtDone DESC 로 $nDoneLimit 건
+     * 'nDoneTotal' 키에 완료 전체 건수(필터 적용)를 함께 돌려준다
+     */
+    public function getBoard( int $nProjectIdx, int $nAssignIdx, String $emPriority, int $nDoneLimit ) : Array
+    {
+        $aEmpty = [ 'TODO' => [], 'DOING' => [], 'HOLD' => [], 'DONE' => [], 'nDoneTotal' => 0 ];
+
+        if ($nProjectIdx < 1) {
+            return $aEmpty;
+        }
+        $aBoard     = $aEmpty;
+        $nDoneLimit = max( 1, min( 500, $nDoneLimit ) );
+
+        $cWhere = "T.`nProjectIdx` = {$nProjectIdx} AND T.`emDel` = 'N'";
+        if ($nAssignIdx > 0) {
+            $cWhere .= " AND T.`nAssignIdx` = {$nAssignIdx}";
+        }
+        if (isset( self::$aPriorityName[ $emPriority ] )) {
+            $cWhere .= " AND T.`emPriority` = '{$emPriority}'";
+        }
+
+        try {
+            foreach ([ 'TODO', 'DOING', 'HOLD' ] As $emStatus) {
+                $aList = $this->connection()->getAll( $this->selectSql()."
+                    WHERE     {$cWhere} AND T.`emStatus` = '{$emStatus}'
+                    ORDER BY  T.`nSort` ASC, T.`nIdx` DESC
+                    LIMIT     500
+                " );
+                $aBoard[$emStatus] = is_array( $aList ) ? $aList : [];
+            }
+
+            $aList = $this->connection()->getAll( $this->selectSql()."
+                WHERE     {$cWhere} AND T.`emStatus` = 'DONE'
+                ORDER BY  T.`dtDone` DESC, T.`nIdx` DESC
+                LIMIT     {$nDoneLimit}
+            " );
+            $aBoard['DONE'] = is_array( $aList ) ? $aList : [];
+
+            $aRow = $this->connection()->getRow( "
+                SELECT COUNT(*) AS `nCnt` FROM `TBL_TASK` T
+                WHERE  {$cWhere} AND T.`emStatus` = 'DONE'
+            " );
+            $aBoard['nDoneTotal'] = is_array( $aRow ) ? intval( $aRow['nCnt'] ) : 0;
+        } catch (Exception $e) {
+            return $aEmpty;
+        }
+
+        return $aBoard;
+    }
+
+    /**
+     * 칸 안 순서 저장 : $aIdx 순서대로 nSort = 위치 × 10
+     * 그 프로젝트·그 상태의 (삭제 안 된) 업무만 반영하고 나머지 번호는 무시
+     */
+    public function reorder( int $nProjectIdx, String $emStatus, Array $aIdx ) : void
+    {
+        if ($nProjectIdx < 1 || !isset( self::$aStatusName[ $emStatus ] )) {
+            return;
+        }
+
+        $nPos  = 0;
+        $aSeen = [];
+        foreach ($aIdx As $vIdx) {
+            $nIdx = intval( $vIdx );
+            if ($nIdx < 1 || isset( $aSeen[$nIdx] )) {
+                continue;
+            }
+            $aSeen[$nIdx] = true;
+            $nPos++;
+            $nSort = $nPos * 10;
+
+            $this->connection()->query( "
+                UPDATE `TBL_TASK` SET `nSort` = {$nSort}
+                WHERE `nIdx` = {$nIdx} AND `nProjectIdx` = {$nProjectIdx} AND `emStatus` = '{$emStatus}' AND `emDel` = 'N'
+            " );
+        }
+    }
 }

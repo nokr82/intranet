@@ -24,6 +24,9 @@ use App\task\TaskPolicy;
  *   /task/commentDeleteProc    댓글 삭제 (ajax POST)
  *   /task/memberList           담당자·알림 후보 JSON
  *   /task/view                 알림 링크 : 업무가 열린 화면으로 이동
+ *   /task/board                프로젝트 칸반
+ *   /task/boardData            칸반 데이터 JSON
+ *   /task/moveProc             칸반 카드 이동 (ajax POST)
  */
 Class TaskController extends BaseController
 {
@@ -576,6 +579,126 @@ Class TaskController extends BaseController
 
         CommonClass::moveUrl( '/task?nOpen='.$nIdx );
     }
+
+    /**
+     * 프로젝트 칸반 화면 (GET nProjectIdx, nOpen)
+     */
+    public function board()
+    {
+        $nProjectIdx = intval( CommonClass::getRequest('nProjectIdx') );
+        $aProject    = $this->oProjectModel->getProject( $nProjectIdx );
+
+        if ($aProject === null || !TaskPolicy::canViewProject( $aProject, $this->aMember )) {
+            CommonClass::alertMove( '없는 프로젝트이거나 볼 권한이 없습니다.', '/task/project' );
+        }
+
+        $this->layout( 'pc/task/board', [
+            'cPageTitle'    => '업무',
+            'cTab'          => 'project',
+            'aProject'      => $aProject,
+            'bClosed'       => $aProject['emClose'] == 'Y',
+            'bEditable'     => $aProject['emClose'] != 'Y' && TaskPolicy::canEditProject( $aProject, $this->aMember ),
+            'aCandidate'    => $this->oTaskModel->getCandidates( $nProjectIdx ),
+            'aPriorityName' => TaskModel::$aPriorityName,
+            'aStatusName'   => TaskModel::$aStatusName,
+            'aPageJs'       => [ '/plugins/sortablejs/Sortable.min.js', '/js/task.js?v=1' ],
+        ] );
+    }
+
+    /**
+     * 칸반 데이터 JSON
+     * 입력 : nProjectIdx, nAssignIdx(선택), emPriority(선택), nDoneLimit(기본 50)
+     */
+    public function boardData()
+    {
+        $aProject = $this->getBoardProjectOrFail( $this->reqInt( 'nProjectIdx' ) );
+
+        $nAssignIdx = $this->reqInt( 'nAssignIdx' );
+        $emPriority = $this->reqStr( 'emPriority' );
+        $nDoneLimit = $this->reqInt( 'nDoneLimit' );
+        if ($nDoneLimit < 1) {
+            $nDoneLimit = 50;
+        }
+        if ($emPriority !== '' && !isset( TaskModel::$aPriorityName[ $emPriority ] )) {
+            $this->fail( '우선순위 값이 올바르지 않습니다.' );
+        }
+
+        $aBoard  = $this->oTaskModel->getBoard( intval( $aProject['nIdx'] ), $nAssignIdx, $emPriority, $nDoneLimit );
+        $dToday  = date( 'Y-m-d' );
+        $aResult = [];
+
+        foreach ([ 'TODO', 'DOING', 'HOLD', 'DONE' ] As $emStatus) {
+            $aResult[$emStatus] = [];
+            foreach ($aBoard[$emStatus] As $aTask) {
+                $aResult[$emStatus][] = [
+                    'nIdx'        => intval( $aTask['nIdx'] ),
+                    'cTitle'      => $aTask['cTitle'],
+                    'cAssignName' => $aTask['cAssignName'],
+                    'emPriority'  => $aTask['emPriority'],
+                    'dDue'        => $aTask['dDue'] ? $aTask['dDue'] : '',
+                    'bOverdue'    => TaskPolicy::isOverdue( $aTask, $dToday ),
+                ];
+            }
+        }
+
+        CommonClass::jsonOut( [
+            'result'     => true,
+            'aBoard'     => $aResult,
+            'nDoneTotal' => intval( $aBoard['nDoneTotal'] ),
+            'bMove'      => $aProject['emClose'] != 'Y' && TaskPolicy::canEditProject( $aProject, $this->aMember ),
+        ] );
+    }
+
+    /**
+     * 칸반 카드 이동 : 칸(상태) 바꾸기 + 그 칸의 순서 저장
+     * 입력 : nIdx, emStatus, aOrder[] (옮긴 칸의 새 순서, 업무 번호)
+     */
+    public function moveProc()
+    {
+        $this->checkPost();
+
+        $nIdx     = $this->reqInt( 'nIdx' );
+        $emStatus = $this->reqStr( 'emStatus' );
+        $aTask    = $this->oTaskModel->getTask( $nIdx );
+
+        if (!in_array( $emStatus, [ 'TODO', 'DOING', 'HOLD', 'DONE' ], true )) {
+            $this->fail( '상태 값이 올바르지 않습니다.' );
+        }
+
+        $vOrder = isset( $_POST['aOrder'] ) ? $_POST['aOrder'] : ( isset( $_GET['aOrder'] ) ? $_GET['aOrder'] : [] );
+        if (!is_array( $vOrder ) || COUNT( $vOrder ) > 500) {
+            $this->fail( '요청 값이 올바르지 않습니다.' );
+        }
+        $aOrder = [];
+        foreach ($vOrder As $vVal) {
+            if (!is_scalar( $vVal )) {
+                $this->fail( '요청 값이 올바르지 않습니다.' );
+            }
+            $aOrder[] = intval( $vVal );
+        }
+
+        if ($aTask === null || intval( $aTask['nProjectIdx'] ) < 1 || !TaskPolicy::canMove( $aTask, $this->aMember )) {
+            $this->fail( '없는 업무이거나 상태를 바꿀 권한이 없습니다.' );
+        }
+
+        $aProject = $this->oProjectModel->getProject( intval( $aTask['nProjectIdx'] ) );
+        if ($aProject === null || !TaskPolicy::canViewProject( $aProject, $this->aMember )) {
+            $this->fail( '없는 프로젝트이거나 볼 권한이 없습니다.' );
+        }
+        if ($aProject['emClose'] == 'Y') {
+            $this->fail( '종료된 프로젝트입니다.' );
+        }
+
+        if ($emStatus != $aTask['emStatus']) {
+            if ($this->oTaskModel->changeStatus( $nIdx, $emStatus )) {
+                // DONE 으로 새로 바뀐 경우 : 완료 알림 (Task 6)
+            }
+        }
+
+        $this->oTaskModel->reorder( intval( $aProject['nIdx'] ), $emStatus, $aOrder );
+
+        CommonClass::jsonOut( [ 'result' => true ] );
+    }
     /* =====================================================================
      * 내부 함수
      * ===================================================================== */
@@ -645,6 +768,20 @@ Class TaskController extends BaseController
             // DONE 으로 새로 바뀐 경우 : 완료 알림 (Task 6)
         }
     }
+    /**
+     * 볼 수 있는 프로젝트 (없거나 권한 없으면 JSON 실패 응답 후 종료)
+     */
+    protected function getBoardProjectOrFail( int $nIdx ) : Array
+    {
+        $aProject = $this->oProjectModel->getProject( $nIdx );
+
+        if ($aProject === null || !TaskPolicy::canViewProject( $aProject, $this->aMember )) {
+            $this->fail( '없는 프로젝트이거나 볼 권한이 없습니다.' );
+        }
+
+        return $aProject;
+    }
+
     /**
      * 종료·삭제 권한 있는 프로젝트 (없으면 JSON 실패 응답 후 종료)
      */
