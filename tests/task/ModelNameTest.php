@@ -24,8 +24,9 @@ foreach (( new ReflectionClass( 'DB\MySQLiClass' ) )->getMethods( ReflectionMeth
     }
 }
 
-foreach (glob( __DIR__.'/../../app/task/*Model.php' ) as $cFile) {
-    $cClass = 'App\\task\\'.basename( $cFile, '.php' );
+// 업무·자원 예약 모델 (폴더명 = 네임스페이스)
+foreach (array_merge( glob( __DIR__.'/../../app/task/*Model.php' ), glob( __DIR__.'/../../app/resource/*Model.php' ) ) as $cFile) {
+    $cClass = 'App\\'.basename( dirname( $cFile ) ).'\\'.basename( $cFile, '.php' );
     $oRef   = new ReflectionClass( $cClass );
     foreach ($oRef->getMethods() as $oM) {
         if ($oM->getDeclaringClass()->getName() !== $oRef->getName()) {
