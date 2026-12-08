@@ -8,6 +8,12 @@
 #   data/config  DB 접속 정보 · 암호화 키 · 설치 잠금 (설치 마법사가 생성)
 #   data/files   게시판 첨부 · 메신저 파일
 #   data/upload  로고 · 게시판 본문 이미지
+#   data/mail    회사 메일 (선택, profile mail) : 메일함 · 메일서버 설정 · 계정 요청 큐
+#
+# 회사 메일 (선택) : docker compose --profile mail up -d
+#   mailserver : docker-mailserver (Postfix·Dovecot·Rspamd·Fail2ban) → 외부에는 25 번만 열림
+#   roundcube  : 웹메일 → 서버 안 127.0.0.1:8081 (서버 nginx 가 mail.도메인 으로 넘겨줌)
+#   profile 없이 up 하면 지금처럼 app + db 만 실행 (README "회사 메일 (선택)")
 # =====================================================================
 services:
   app:
@@ -46,6 +52,12 @@ services:
       - ./data/config:/var/www/intranet/config
       - ./data/files:/var/www/intranet/files
       - ./data/upload:/var/www/intranet/public/upload
+      # 메일 계정 요청 큐 : 웹(PHP)이 쓸 수 있는 메일 관련 폴더는 이것 하나 (서버 cron 의 mail-queue.sh 가 처리)
+      # 메일 기능을 안 써도 빈 폴더로 연결될 뿐 무해
+      - ./data/mail/queue:/var/www/intranet/mailqueue
+    networks:
+      - default
+      - mailnet
 
   db:
     image: mariadb:11.4
@@ -68,3 +80,103 @@ services:
       interval: 5s
       timeout: 5s
       retries: 30
+    networks:
+      - default
+      - mailnet
+
+  # ===================================================================
+  # 여기부터 회사 메일 (profile mail) : --profile mail 을 줄 때만 실행
+  # 처음 한 번 서버에서 sudo sh docker/mail-setup.sh (키·DB·마스터 계정·DKIM 생성) → README 참고
+  # ===================================================================
+  mailserver:
+    image: ghcr.io/docker-mailserver/docker-mailserver:15.1.0
+    profiles: ["mail"]
+    # docker/mail-queue.sh 가 "docker exec mailserver setup ..." 으로 부르므로 이름 고정
+    container_name: mailserver
+    hostname: mail.devhong.shop
+    restart: unless-stopped
+    stop_grace_period: 1m
+    mem_limit: 700m
+    env_file: docker/mailserver/mailserver.env
+    environment:
+      # master(기본) | internal : Roundcube 발송 방식 (README "발송 방식"). internal 이면 user-patches.sh 가 Roundcube IP 만 무인증 발송 허용
+      MAIL_SMTP_MODE: ${MAIL_SMTP_MODE:-master}
+      # AWS 가 25번 발송 제한을 안 풀어줄 때만 .env 에 채움 (Brevo 중계, README 참고). 비어 있으면 직접 발송
+      DEFAULT_RELAY_HOST: ${DEFAULT_RELAY_HOST:-}
+      RELAY_USER: ${RELAY_USER:-}
+      RELAY_PASSWORD: ${RELAY_PASSWORD:-}
+    ports:
+      # 외부 공개는 25(메일 받기)만. 993·465·587 은 열지 않음 (Roundcube 는 docker 내부망으로 접속)
+      - "25:25"
+    cap_add:
+      # Fail2ban 이 iptables 로 차단하려면 필요
+      - NET_ADMIN
+    volumes:
+      - ./data/mail/mail-data:/var/mail
+      - ./data/mail/mail-state:/var/mail-state
+      - ./data/mail/mail-logs:/var/log/mail
+      # 메일서버 설정 (계정·마스터 계정·별칭·쿼터·DKIM 키) : 웹(app)에는 연결하지 않음
+      - ./data/mail/config:/tmp/docker-mailserver
+      # 서버 certbot 이 받은 mail.devhong.shop 인증서 (live → archive 심볼릭 링크 때문에 폴더 전체를 연결)
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+      # 저장소에 있는 설정 파일 (읽기 전용)
+      - ./docker/mailserver/user-patches.sh:/tmp/docker-mailserver/user-patches.sh:ro
+      - ./docker/mailserver/rspamd/override.d/ratelimit.conf:/tmp/docker-mailserver/rspamd/override.d/ratelimit.conf:ro
+    networks:
+      - mailnet
+
+  roundcube:
+    image: roundcube/roundcubemail:1.6.22-apache
+    profiles: ["mail"]
+    container_name: roundcube
+    restart: unless-stopped
+    mem_limit: 256m
+    depends_on:
+      db:
+        condition: service_healthy
+      mailserver:
+        condition: service_started
+    ports:
+      # 서버 안에서만 열림 → 서버 nginx 가 https://mail.devhong.shop 으로 넘겨줌
+      - "127.0.0.1:8081:80"
+    environment:
+      # Roundcube 자체 DB : 기존 MariaDB 안의 roundcube DB (mail-setup.sh 가 DB·계정 생성)
+      ROUNDCUBEMAIL_DB_TYPE: mysql
+      ROUNDCUBEMAIL_DB_HOST: db
+      ROUNDCUBEMAIL_DB_PORT: "3306"
+      ROUNDCUBEMAIL_DB_NAME: roundcube
+      ROUNDCUBEMAIL_DB_USER: roundcube
+      ROUNDCUBEMAIL_DB_PASSWORD: ${ROUNDCUBE_DB_PASSWORD:-}
+      # 메일서버 접속·플러그인은 config/intranet.php 가 최종 값 (아래 값은 이미지 기본 설정용, intranet.php 가 뒤에서 덮어씀)
+      ROUNDCUBEMAIL_DEFAULT_HOST: ssl://mailserver
+      ROUNDCUBEMAIL_DEFAULT_PORT: "993"
+      ROUNDCUBEMAIL_SMTP_SERVER: ssl://mailserver
+      ROUNDCUBEMAIL_SMTP_PORT: "465"
+      ROUNDCUBEMAIL_PLUGINS: archive,zipdownload,markasjunk
+      ROUNDCUBEMAIL_SKIN: elastic
+      ROUNDCUBEMAIL_UPLOAD_MAX_FILESIZE: 25M
+      # intranet_sso 플러그인 (intranet.php 가 getenv 로 읽음). 마스터 비밀번호는 여기(.env)에만 있음
+      MAIL_SSO_KEY: ${MAIL_SSO_KEY:-}
+      MAIL_DOMAIN: ${MAIL_DOMAIN:-devhong.shop}
+      MAIL_MASTER_USER: ${MAIL_MASTER_USER:-}
+      MAIL_MASTER_PASSWORD: ${MAIL_MASTER_PASSWORD:-}
+      MAIL_SMTP_MODE: ${MAIL_SMTP_MODE:-master}
+      INTRANET_URL: ${INTRANET_URL:-https://intra.devhong.shop}
+      TZ: Asia/Seoul
+    volumes:
+      - ./docker/roundcube/plugins/intranet_sso:/var/www/html/plugins/intranet_sso:ro
+      # 이미지 시작 스크립트가 /var/roundcube/config/*.php 를 기본 설정 뒤에 include → 이 파일 값이 최종
+      - ./docker/roundcube/config/intranet.php:/var/roundcube/config/intranet.php:ro
+    networks:
+      mailnet:
+        # 고정 IP : Dovecot 마스터 로그인 허용(allow_nets)·Fail2ban 예외가 이 주소 하나만 가리킴
+        ipv4_address: 172.30.0.10
+
+networks:
+  # 메일용 내부망 (roundcube 고정 IP 를 위해 서브넷 지정). app·db 는 기존 default 망도 그대로 사용
+  mailnet:
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+          # 자동 배정은 .128 이후에서만 → 고정 IP 172.30.0.10 과 겹치지 않음
+          ip_range: 172.30.0.128/25

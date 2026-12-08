@@ -11,8 +11,9 @@ APP=/var/www/intranet
 
 # data/ 폴더를 처음 연결하면 root 소유라 PHP(www-data)가 못 씀 → 소유자가 다른 것만 맞춤
 # (chown -R 은 첨부가 많아지면 시작이 느려지므로 바뀔 필요가 있는 파일만)
-mkdir -p "$APP/config" "$APP/files" "$APP/public/upload"
-find "$APP/config" "$APP/files" "$APP/public/upload" ! -user www-data -exec chown www-data:www-data {} +
+# mailqueue : 메일 계정 요청 큐 (data/mail/queue, 메일 기능을 안 써도 빈 폴더라 무해)
+mkdir -p "$APP/config" "$APP/files" "$APP/public/upload" "$APP/mailqueue"
+find "$APP/config" "$APP/files" "$APP/public/upload" "$APP/mailqueue" ! -user www-data -exec chown www-data:www-data {} +
 
 # 설치 토큰 : 공개 서버에서 남이 먼저 설치하는 것 방지 (설치가 끝나면 마법사가 지움)
 if [ ! -f "$APP/config/installed.lock" ]; then

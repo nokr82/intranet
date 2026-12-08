@@ -30,6 +30,165 @@ docker compose logs app       # "설치 토큰" 확인
 - HTTPS 는 앞단에 nginx·Caddy 등 리버스 프록시를 두고 8080 으로 넘기는 방식 권장
 - 배포 zip 만들기 : `sh docker/make-package.sh` → `dist/`
 
+## 회사 메일 (선택)
+
+직원이 인트라넷 메뉴 "메일" 만 누르면 회사 메일(`아이디@devhong.shop`)이 로그인된 상태로 열립니다.
+메일서버(docker-mailserver)와 웹메일(Roundcube)을 같은 서버에 띄웁니다. **기본은 꺼져 있음** — `docker compose up -d` 는 지금처럼 app + db 만 실행합니다.
+
+| 항목 | 값 (예시 서버) |
+|---|---|
+| 메일 도메인 / 메일 서버 | `devhong.shop` / `mail.devhong.shop` |
+| 인트라넷 / 웹메일 | `https://intra.devhong.shop` / `https://mail.devhong.shop` |
+| 고정 IP | `54.116.246.201` |
+| 외부에 여는 포트 | 25(메일 받기·보내기), 80·443(서버 nginx) 만. 465·587·993·8080·8081 은 열지 않음 |
+| 메모리 상한 | mailserver 700MB, roundcube 256MB (+ 스왑 2GB) |
+| 메일함 / 첨부 | 1인 5GB / 1통 25MB |
+
+### 1. AWS 에 25번 포트 발송 제한 해제 신청 (먼저, 승인까지 며칠)
+
+1. DNS 에 `A mail.devhong.shop → 54.116.246.201` 를 먼저 등록 (역방향 DNS 확인용)
+2. AWS 콘솔 > Support > Create case > "Service limit increase" (또는 Lightsail 의 "Request to remove email sending limitations" 양식)
+   - 역방향 DNS(PTR) : `54.116.246.201 → mail.devhong.shop` 도 같이 요청
+   - 사용 사례 문구 예시 :
+     > We run a small self-hosted mail server (docker-mailserver) for our company's own employees on this Lightsail instance (mail.devhong.shop). It sends only person-to-person business mail from our own domain devhong.shop to customers and partners — no marketing, newsletters or bulk mail. Expected volume is under 300 messages per day. SPF, DKIM and DMARC are configured, the server is not an open relay (authentication required, per-user rate limit 200/hour), and abuse@devhong.shop / postmaster@devhong.shop are monitored.
+3. 승인 전에도 받기·내부 테스트는 가능. **거절되면** 아래 "AWS 거절 시 Brevo 중계" 로 전환
+
+### 2. Lightsail 방화벽
+
+인스턴스 > 네트워킹 > IPv4 방화벽 : **SSH(22), 25, 80, 443 만** 허용. (8080·8081·3307·465·587·993 은 추가하지 않음)
+
+### 3. DNS (도메인 구매처)
+
+| 종류 | 이름 | 값 |
+|---|---|---|
+| A | `intra.devhong.shop` | `54.116.246.201` |
+| A | `mail.devhong.shop` | `54.116.246.201` |
+| MX | `devhong.shop` | `mail.devhong.shop` (우선순위 10) |
+| TXT | `devhong.shop` | `v=spf1 mx -all` |
+| TXT | `_dmarc.devhong.shop` | `v=DMARC1; p=quarantine; rua=mailto:postmaster@devhong.shop` |
+| TXT | `mail._domainkey.devhong.shop` | `mail-setup.sh` 가 화면에 출력하는 DKIM 값 |
+
+### 4. 서버 nginx + HTTPS (certbot)
+
+인트라넷은 `.env` 에서 `HTTP_BIND=127.0.0.1` (8080 을 서버 안에서만 열기) 로 바꾸고 `docker compose up -d`.
+
+```nginx
+# /etc/nginx/sites-available/intranet
+server {
+    listen 80;
+    server_name intra.devhong.shop;
+    client_max_body_size 110m;                     # 첨부 20MB × 5개
+    location / {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+server {
+    listen 80;
+    server_name mail.devhong.shop;
+    client_max_body_size 30m;                      # 메일 첨부 25MB + 여유
+    location / {
+        proxy_pass http://127.0.0.1:8081;          # roundcube 컨테이너
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+```
+
+```bash
+sudo ln -s /etc/nginx/sites-available/intranet /etc/nginx/sites-enabled/
+sudo nginx -t && sudo systemctl reload nginx
+sudo certbot --nginx -d intra.devhong.shop -d mail.devhong.shop    # 또는 도메인별로 따로
+sudo ls /etc/letsencrypt/live/                                        # mail.devhong.shop 폴더가 있어야 메일서버가 시작됨
+```
+
+- 메일서버는 `/etc/letsencrypt/live/mail.devhong.shop/` 인증서를 읽음 → 두 도메인을 한 인증서로 받으면 폴더 이름이 `intra.devhong.shop` 이 될 수 있으므로 **`mail.devhong.shop` 은 따로 받는 것을 권장** (`sudo certbot --nginx -d mail.devhong.shop`)
+- 인증서 갱신은 certbot 이 자동으로 함. 메일서버가 새 인증서를 못 읽은 것 같으면 `docker compose --profile mail restart mailserver`
+
+### 5. 1회 설정 → 실행
+
+```bash
+git pull
+sudo sh docker/mail-setup.sh            # 다시 실행해도 안전 (있는 것은 건너뜀)
+docker compose --profile mail up -d --build
+```
+
+`mail-setup.sh` 가 하는 일 :
+- 자동 로그인 키 `data/config/mail.php` 생성 + 같은 값을 `.env` 의 `MAIL_SSO_KEY` 로
+- `.env` 에 `MAIL_MASTER_USER=rcmaster`, `MAIL_MASTER_PASSWORD`, `ROUNDCUBE_DB_PASSWORD` (랜덤, 화면에 안 나옴) 등 추가
+- MariaDB 에 `roundcube` DB·계정, `intranet_sso_nonce` 테이블
+- 스왑 2GB (`/swapfile`, `/etc/fstab`) — 이미 스왑이 있으면 건너뜀
+- mailserver 시작 → 계정이 하나도 없으면 관리자 계정 `hong@devhong.shop`, Dovecot 마스터 계정, DKIM 키, `postmaster@`·`abuse@` → `hong@` 별칭
+- 마지막에 **DNS 에 등록할 레코드(DKIM 포함)와 cron 줄**을 출력 → DKIM TXT 를 DNS 에 등록
+
+이후 메일 기능을 쓰는 동안은 항상 `--profile mail` 을 붙입니다 (예 : `docker compose --profile mail up -d`, `docker compose --profile mail ps`).
+profile 없이 `docker compose up -d` 를 해도 이미 떠 있는 메일 컨테이너는 그대로 둡니다.
+
+### 6. cron (계정 요청 처리, 1분마다)
+
+인트라넷은 메일 계정을 직접 만들지 못하고 `data/mail/queue/` 에 요청 파일만 씁니다. 서버의 root cron 이 처리합니다.
+
+```bash
+sudo crontab -e
+* * * * * cd /home/ubuntu/intranet && sh docker/mail-queue.sh >> data/mail/mail-logs/queue.log 2>&1
+```
+(경로는 실제 설치 폴더로. `mail-setup.sh` 마지막 출력에 그대로 나옴)
+
+### 7. 인트라넷 관리자 화면
+
+1. 관리자 > 설정 : 메일 사용 **Y**, 메일 도메인 `devhong.shop`, 웹메일 주소 `https://mail.devhong.shop` → 저장
+2. "메일 계정 일괄 생성" → 1분 안에 기존 직원 메일함 생성 (메일 주소로 못 쓰는 아이디는 목록으로 표시되고 건너뜀)
+3. 이후 직원 등록·사용 중지는 자동 반영 (사용 중지해도 메일함은 보존, 다시 사용하면 예전 메일 그대로)
+4. 메뉴 "메일" → 새 탭에서 웹메일이 열리는지 확인
+
+### 발송 방식 (`MAIL_SMTP_MODE`)
+
+Roundcube 가 메일서버로 보낼 때의 인증 방식. 서버 시험 결과(마스터 계정으로 SMTP 인증 시 보내는 사람 검사가 제대로 되는지)에 따라 정합니다.
+
+| 값 | 동작 |
+|---|---|
+| `master` (기본) | `직원주소*rcmaster` + 마스터 비밀번호로 SMTP 인증 → 메일서버가 로그인한 주소로만 발송 허용 |
+| `internal` | Roundcube 컨테이너(172.30.0.10) 하나만 무인증 발송 허용, 보내는 사람 검사는 Roundcube 플러그인이 함 |
+
+바꾸는 법 : `.env` 의 `MAIL_SMTP_MODE` 수정 후 두 컨테이너를 다시 만들기 (설정 파일이 처음 상태에서 다시 적용되도록)
+
+```bash
+docker compose --profile mail up -d --force-recreate mailserver roundcube
+docker compose logs mailserver | grep user-patches      # "발송 방식 internal/master" 확인
+```
+
+### AWS 거절 시 Brevo 중계
+
+받기는 그대로 우리 서버 25번, **보내기만** Brevo(무료 하루 약 300통)의 587 포트를 거칩니다. 인트라넷·Roundcube 는 바뀌는 것 없음.
+
+1. Brevo 가입 → Senders, Domains > 도메인 `devhong.shop` 추가 → Brevo 가 알려주는 **도메인 인증 레코드**(인증 코드 TXT, DKIM TXT 또는 CNAME)를 DNS 에 등록하고 인증 완료
+2. Brevo > SMTP & API > SMTP 탭에서 로그인과 SMTP 키 확인
+3. DNS SPF 변경 : `devhong.shop TXT "v=spf1 mx include:spf.brevo.com -all"`
+4. `.env` 에 추가 (비밀값은 `.env` 에만) :
+   ```
+   DEFAULT_RELAY_HOST=[smtp-relay.brevo.com]:587
+   RELAY_USER=Brevo SMTP 로그인
+   RELAY_PASSWORD=Brevo SMTP 키
+   ```
+5. `docker compose --profile mail up -d --force-recreate mailserver`
+6. 역방향 DNS(PTR) 는 Brevo 쪽 IP 기준이라 우리 쪽은 필요 없음. 하루 한도를 넘으면 다음 날까지 발송 대기
+
+### 운영 메모
+
+| 할 일 | 명령 |
+|---|---|
+| 상태 / 메모리 | `docker compose --profile mail ps` / `docker stats --no-stream` / `free -m` |
+| 메일서버 로그 | `docker compose logs -f mailserver`, 계정 큐 로그 `data/mail/mail-logs/queue.log` |
+| 처리 못한 계정 요청 | `data/mail/queue-failed/` (형식 오류 등, 원인 확인 후 삭제) |
+| 계정 목록 / 별칭 | `docker exec mailserver setup email list` / `docker exec mailserver setup alias list` |
+| 백업 | 기존과 같음 : `docker compose --profile mail stop` 후 `data/` 폴더 복사 (`data/mail` 포함) |
+| 메일 끄기 | `docker compose --profile mail stop mailserver roundcube` + 관리자 설정 메일 사용 N |
+
 ## 구조
 
 ```
