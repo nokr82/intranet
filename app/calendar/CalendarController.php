@@ -3,7 +3,9 @@ namespace App\calendar;
 
 use App\BaseController;
 use App\func\CommonClass;
+use App\func\DateUtil;
 use App\calendar\CalendarModel;
+use App\admin\DeptModel;
 
 /**
  * 캘린더
@@ -37,11 +39,14 @@ Class CalendarController extends BaseController
      */
     public function index()
     {
+        $bAdmin = $this->aMember['emLevel'] == 'ADMIN';
+
         $this->layout( 'pc/calendar/index', [
             'cPageTitle'  => '캘린더',
             'aScopeColor' => CalendarModel::$aScopeColor,
             'aScopeName'  => CalendarModel::$aScopeName,
-            'bIsAdmin'    => $this->aMember['emLevel'] == 'ADMIN',
+            'bIsAdmin'    => $bAdmin,
+            'aDeptList'   => $bAdmin ? (new DeptModel())->getList(true) : [],   // 관리자 : 부서 일정 대상 부서 선택
             'aPageJs'     => [ '/plugins/fullcalendar/index.global.min.js', '/plugins/fullcalendar/ko.global.min.js' ],
         ] );
     }
@@ -63,6 +68,7 @@ Class CalendarController extends BaseController
         $aScope = is_array($aScope) ? array_values( array_intersect( $aScope, array_keys(CalendarModel::$aScopeColor) ) ) : [];
 
         $aRows   = $this->oCalendarModel->getRange( $dtFrom, $dtTo, $this->aMember, $aScope );
+        $bAdmin  = $this->aMember['emLevel'] == 'ADMIN';
         $aResult = [];
 
         foreach ($aRows As $aRow) {
@@ -70,9 +76,15 @@ Class CalendarController extends BaseController
             $bEdit   = $this->oCalendarModel->canEdit( $aRow, $this->aMember );
             $cColor  = $aRow['cColor'] != '' ? $aRow['cColor'] : CalendarModel::$aScopeColor[ $aRow['emScope'] ];
 
+            // 관리자는 여러 부서 일정이 섞여 보이므로 제목 앞에 [부서명]
+            $cTitle = $aRow['cTitle'];
+            if ($bAdmin && $aRow['emScope'] == 'DEPT') {
+                $cTitle = '['.( (string)$aRow['cDeptName'] !== '' ? $aRow['cDeptName'] : '부서 없음' ).'] '.$cTitle;
+            }
+
             $aResult[] = [
                 'id'              => intval($aRow['nIdx']),
-                'title'           => $aRow['cTitle'],          // FullCalendar 가 글자로 출력 (HTML 해석 안 함)
+                'title'           => $cTitle,                  // FullCalendar 가 글자로 출력 (HTML 해석 안 함)
                 'start'           => $bAllDay ? substr($aRow['dtStart'], 0, 10) : str_replace(' ', 'T', $aRow['dtStart']),
                 'end'             => $bAllDay ? substr($aRow['dtEnd'], 0, 10)   : str_replace(' ', 'T', $aRow['dtEnd']),
                 'allDay'          => $bAllDay,
@@ -81,6 +93,9 @@ Class CalendarController extends BaseController
                 'editable'        => $bEdit,                   // 권한 있는 일정만 드래그 가능
                 'extendedProps'   => [
                     'scope'    => $aRow['emScope'],
+                    'deptIdx'  => intval($aRow['nDeptIdx']),
+                    'deptName' => (string)$aRow['cDeptName'],
+                    'rawTitle' => $aRow['cTitle'],            // 수정 창에는 [부서명] 없는 원래 제목
                     'memo'     => $aRow['txMemo'],
                     'color'    => $aRow['cColor'],
                     'author'   => trim( $aRow['cName'].' '.$aRow['cPosition'] ),
@@ -140,10 +155,22 @@ Class CalendarController extends BaseController
             $this->fail( $aRange['msg'] );
         }
 
-        // 부서 일정의 대상 부서 : 이미 부서 일정이면 유지, 새로 부서로 바꾸면 내 부서
+        // 부서 일정의 대상 부서
+        //   관리자 : 화면에서 고른 부서 (사용 중인 부서만)
+        //   그 외   : 이미 부서 일정이면 유지, 새로 부서로 바꾸면 내 부서 (보낸 nDeptIdx 는 무시)
         $nDeptIdx = 0;
         if ($aIn['emScope'] == 'DEPT') {
-            $nDeptIdx = ($nIdx > 0 && $aEvent['emScope'] == 'DEPT') ? intval($aEvent['nDeptIdx']) : intval($this->aMember['nDeptIdx']);
+            if ($bAdmin) {
+                $nDeptIdx = intval( CommonClass::getRequest('nDeptIdx') );
+                // 기존 부서 일정의 부서를 그대로 두는 것은 허용 (그 사이 사용 중지된 부서여도)
+                $bKeep = $nIdx > 0 && $aEvent['emScope'] == 'DEPT' && $nDeptIdx == intval($aEvent['nDeptIdx']);
+                if (!$bKeep && !(new DeptModel())->isUseDept( $nDeptIdx )) {
+                    $this->fail('부서를 확인해 주세요.');
+                }
+            }
+            else {
+                $nDeptIdx = ($nIdx > 0 && $aEvent['emScope'] == 'DEPT') ? intval($aEvent['nDeptIdx']) : intval($this->aMember['nDeptIdx']);
+            }
         }
 
         $aParam = [
@@ -287,35 +314,19 @@ Class CalendarController extends BaseController
     }
 
     /**
-     * YYYY-MM-DD 이고 실제 있는 날짜인지 (2026-02-30 같은 값 거름)
+     * YYYY-MM-DD 이고 실제 있는 날짜인지 (DateUtil 로 옮김)
      */
     protected function isDate( String $cDate ) : bool
     {
-        if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $cDate, $aM)) {
-            return false;
-        }
-        return checkdate( intval($aM[2]), intval($aM[3]), intval($aM[1]) );
+        return DateUtil::isDate( $cDate );
     }
 
     /**
-     * FullCalendar 날짜 문자열 → 'Y-m-d H:i:s' (실패 시 빈 문자열)
-     * 받는 형식 : 2026-12-03 / 2026-12-03T10:00:00 / 2026-12-03T10:00:00+09:00 / ...000Z
-     * - 화면과 서버 모두 한국 시간 기준이라 시간대 부분은 버리고 앞 19자리만 사용
+     * FullCalendar 날짜 문자열 → 'Y-m-d H:i:s' (DateUtil 로 옮김)
      */
     protected function parseDate( String $cIso ) : String
     {
-        if (preg_match('/^(\d{4}-\d{2}-\d{2})$/', $cIso, $aM)) {
-            return $this->isDate( $aM[1] ) ? $aM[1].' 00:00:00' : '';
-        }
-
-        if (preg_match('/^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})(:\d{2})?/', $cIso, $aM)) {
-            if (!$this->isDate( $aM[1] )) {
-                return '';
-            }
-            return $aM[1].' '.$aM[2].(isset($aM[3]) && $aM[3] !== '' ? $aM[3] : ':00');
-        }
-
-        return '';
+        return DateUtil::parseIso( $cIso );
     }
 
     /**

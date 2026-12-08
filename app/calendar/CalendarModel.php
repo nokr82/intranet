@@ -9,7 +9,7 @@ use Exception;
  *
  * 보이는 일정
  *   개인 : 본인 것만 (관리자도 남의 개인 일정은 못 봄)
- *   부서 : 내 부서 일정
+ *   부서 : 내 부서 일정 (관리자는 모든 부서)
  *   전사 : 전체
  * 수정·삭제 : 작성자 | 관리자
  */
@@ -44,11 +44,12 @@ Class CalendarModel extends models
         $dtTo     = $oDB->escapeString( $dtTo );
         $nMemIdx  = intval( $aMember['nIdx'] );
         $nDeptIdx = intval( $aMember['nDeptIdx'] );
+        $bAdmin   = $aMember['emLevel'] == 'ADMIN';
 
-        // 공개 범위 조건 (체크한 것만)
+        // 공개 범위 조건 (체크한 것만) - 관리자는 모든 부서 일정
         $aOr = [];
         if (in_array('PERSONAL', $aScope, true)) { $aOr[] = "(C.`emScope` = 'PERSONAL' AND C.`nMemberIdx` = {$nMemIdx})"; }
-        if (in_array('DEPT', $aScope, true))     { $aOr[] = "(C.`emScope` = 'DEPT' AND C.`nDeptIdx` = {$nDeptIdx})"; }
+        if (in_array('DEPT', $aScope, true))     { $aOr[] = $bAdmin ? "(C.`emScope` = 'DEPT')" : "(C.`emScope` = 'DEPT' AND C.`nDeptIdx` = {$nDeptIdx})"; }
         if (in_array('COMPANY', $aScope, true))  { $aOr[] = "(C.`emScope` = 'COMPANY')"; }
 
         if (COUNT($aOr) == 0) {
@@ -59,9 +60,10 @@ Class CalendarModel extends models
             return $oDB->getAll( "
                 SELECT    C.`nIdx`, C.`nMemberIdx`, C.`emScope`, C.`nDeptIdx`, C.`cTitle`, C.`txMemo`,
                           C.`dtStart`, C.`dtEnd`, C.`emAllDay`, C.`cColor`,
-                          M.`cName`, M.`cPosition`
+                          M.`cName`, M.`cPosition`, D.`cName` As `cDeptName`
                 FROM      `TBL_CALENDAR` C
                 LEFT JOIN `TBL_MEMBER` M ON M.`nIdx` = C.`nMemberIdx`
+                LEFT JOIN `TBL_DEPT` D ON D.`nIdx` = C.`nDeptIdx`
                 WHERE     C.`emDel` = 'N'
                   AND     C.`dtStart` < '{$dtTo}' AND C.`dtEnd` > '{$dtFrom}'
                   AND     ( ".implode( ' OR ', $aOr )." )
@@ -94,7 +96,7 @@ Class CalendarModel extends models
     {
         switch ($aEvent['emScope']) {
             case 'PERSONAL' : return intval($aEvent['nMemberIdx']) == intval($aMember['nIdx']);
-            case 'DEPT'     : return intval($aEvent['nDeptIdx']) == intval($aMember['nDeptIdx']);
+            case 'DEPT'     : return $aMember['emLevel'] == 'ADMIN' || intval($aEvent['nDeptIdx']) == intval($aMember['nDeptIdx']);
             case 'COMPANY'  : return true;
         }
         return false;

@@ -1,7 +1,7 @@
 <?php
 /**
  * 캘린더 (FullCalendar 6)
- * 사용 변수 : $aScopeColor, $aScopeName, $bIsAdmin
+ * 사용 변수 : $aScopeColor, $aScopeName, $bIsAdmin, $aDeptList (관리자만, 사용 중인 부서)
  */
 use App\func\CommonClass As C;
 
@@ -61,7 +61,7 @@ $aColorList = [ '' => '기본', '#3b82f6' => '파랑', '#16a34a' => '초록', '#
                         <label class="small mb-1">공개 범위</label>
                         <select class="form-control" name="emScope" id="emScope">
                             <option value="PERSONAL">개인 (나만)</option>
-                            <option value="DEPT">부서 (<?= C::h($member['cDeptName']) ?>)</option>
+                            <option value="DEPT"><?= $bIsAdmin ? '부서' : '부서 ('.C::h($member['cDeptName']).')' ?></option>
                             <?php if ($bIsAdmin) { ?><option value="COMPANY">전사 (전체)</option><?php } ?>
                         </select>
                     </div>
@@ -74,6 +74,18 @@ $aColorList = [ '' => '기본', '#3b82f6' => '파랑', '#16a34a' => '초록', '#
                         </select>
                     </div>
                 </div>
+
+                <?php if ($bIsAdmin) { ?>
+                <!-- 관리자 : 부서 일정 대상 부서 (공개 범위가 부서일 때만) -->
+                <div class="form-group" id="deptField" style="display:none;">
+                    <label class="small mb-1">대상 부서</label>
+                    <select class="form-control" name="nDeptIdx" id="nDeptIdx">
+                        <?php foreach ($aDeptList As $aDept) { ?>
+                        <option value="<?= intval($aDept['nIdx']) ?>"><?= C::h($aDept['cName']) ?></option>
+                        <?php } ?>
+                    </select>
+                </div>
+                <?php } ?>
 
                 <div class="form-group mb-0">
                     <textarea class="form-control" name="txMemo" id="txMemo" rows="3" maxlength="2000" placeholder="메모 (선택)"></textarea>
@@ -96,6 +108,7 @@ $aColorList = [ '' => '기본', '#3b82f6' => '파랑', '#16a34a' => '초록', '#
 document.addEventListener('DOMContentLoaded', function () {
     var aScopeName = <?= json_encode($aScopeName, JSON_UNESCAPED_UNICODE) ?>;
     var bIsAdmin   = <?= $bIsAdmin ? 'true' : 'false' ?>;
+    var nMyDeptIdx = <?= intval($member['nDeptIdx']) ?>;
     var $modal     = $('#eventModal');
 
     /* ---------------- 날짜 도우미 ---------------- */
@@ -169,6 +182,23 @@ document.addEventListener('DOMContentLoaded', function () {
     }
     $('#emAllDay').on('change', function () { setAllDay(this.checked); });
 
+    // 관리자 : 공개 범위가 부서일 때만 대상 부서 선택 (숨길 때는 전송도 안 함)
+    function toggleDept() {
+        var bDept = $('#emScope').val() === 'DEPT';
+        $('#deptField').toggle(bDept);
+        $('#nDeptIdx').prop('disabled', !bDept || $('#emScope').prop('disabled'));
+    }
+    $('#emScope').on('change', toggleDept);
+
+    // 대상 부서 값 고르기 (목록에 없는 부서 = 사용 중지된 부서면 임시로 추가)
+    function setDept(nDeptIdx, cDeptName) {
+        if (!bIsAdmin) { return; }
+        if (nDeptIdx && !$('#nDeptIdx option[value="' + nDeptIdx + '"]').length) {
+            $('#nDeptIdx').append($('<option>').val(nDeptIdx).text(cDeptName || '(사용 중지된 부서)'));
+        }
+        $('#nDeptIdx').val(nDeptIdx);
+    }
+
     // oEvent 가 있으면 수정/보기, 없으면 새 일정 (dStart, dEnd, bAllDay)
     function openForm(oEvent, dStart, dEnd, bAllDay) {
         var bEdit = true;
@@ -184,7 +214,7 @@ document.addEventListener('DOMContentLoaded', function () {
             dEnd    = oEvent.end || (bAllDay ? addDays(dStart, 1) : new Date(dStart.getTime() + 3600000));
 
             $('#nIdx').val(oEvent.id);
-            $('#cTitle').val(oEvent.title);
+            $('#cTitle').val(p.rawTitle);   // 관리자 화면의 [부서명] 이 제목에 저장되지 않게 원래 제목 사용
             $('#txMemo').val(p.memo);
             $('#cColor').val(p.color);
 
@@ -193,12 +223,14 @@ document.addEventListener('DOMContentLoaded', function () {
                 $('#emScope').append('<option value="COMPANY">전사 (전체)</option>');
             }
             $('#emScope').val(p.scope);
+            setDept(p.scope === 'DEPT' ? p.deptIdx : nMyDeptIdx, p.deptName);
 
             $('#eventModalTitle').text(bEdit ? '일정 수정' : '일정 보기');
             $('#eventReadonly').text('등록 : ' + p.author + ' · ' + aScopeName[p.scope] + ' 일정').show();
         } else {
             $('#nIdx').val(0);
             $('#emScope').val('PERSONAL');
+            setDept(nMyDeptIdx);
             $('#eventModalTitle').text('일정 등록');
         }
 
@@ -211,6 +243,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         // 권한 없으면 읽기 전용
         $('#eventForm').find('input, select, textarea').prop('disabled', !bEdit);
+        toggleDept();
         $('#btnSave').toggle(bEdit);
         $('#btnDelete').toggle(!!oEvent && bEdit);
 
