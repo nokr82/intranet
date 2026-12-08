@@ -19,6 +19,17 @@ $aMenuList = [
     [ 'resource', '/resource',  'fa-door-open',      '자원 예약', false ],
     [ 'task',     '/task',      'fa-tasks',          '업무',     false ],
 ];
+// 회사 메일 (메일 사용 Y 일 때만) : 메신저 바로 뒤, 메신저 메뉴가 없으면 맨 앞. 새 탭으로 열림
+if (($setting['emMailUse'] ?? 'N') == 'Y') {
+    $nMailPos = 0;
+    foreach ($aMenuList As $nIdx => $aMenu) {
+        if ($aMenu[0] == 'chat') {
+            $nMailPos = $nIdx + 1;
+            break;
+        }
+    }
+    array_splice($aMenuList, $nMailPos, 0, [[ 'mail', '/mail/go', 'fa-envelope', '메일', false ]]);
+}
 $bAdmin = is_array($member) && $member['emLevel'] == 'ADMIN';
 
 // 관리자 하위 메뉴 : [ 주소에 포함되는 메서드 접두어, 주소, 아이콘, 이름 ]  (/admin/memberForm → member 메뉴 활성)
@@ -135,6 +146,14 @@ $bBoardOpen   = $cMenu == 'board';
                     </li>
 
                     <?php foreach ($aMenuList As $aMenu) { ?>
+                    <?php if ($aMenu[0] == 'mail') { ?>
+                    <li class="nav-item">
+                        <a href="/mail/go" target="_blank" rel="noopener" class="nav-link">
+                            <i class="nav-icon fas fa-envelope"></i>
+                            <p>메일</p>
+                        </a>
+                    </li>
+                    <?php continue; } ?>
                     <li class="nav-item">
                         <a href="<?= $aMenu[1] ?>" class="nav-link <?= $cMenu == $aMenu[0] ? 'active' : '' ?>">
                             <i class="nav-icon fas <?= $aMenu[2] ?>"></i>
@@ -145,14 +164,6 @@ $bBoardOpen   = $cMenu == 'board';
                             </p>
                         </a>
                     </li>
-                    <?php if ($aMenu[0] == 'chat' && ($setting['emMailUse'] ?? 'N') == 'Y') { ?>
-                    <li class="nav-item">
-                        <a href="/mail/go" target="_blank" rel="noopener" class="nav-link">
-                            <i class="nav-icon fas fa-envelope"></i>
-                            <p>메일</p>
-                        </a>
-                    </li>
-                    <?php } ?>
                     <?php } ?>
 
                     <?php if ($bAdmin) { ?>
