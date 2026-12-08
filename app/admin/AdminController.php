@@ -7,6 +7,7 @@ use App\admin\SettingModel;
 use App\admin\DeptModel;
 use App\member\MemberModel;
 use App\board\BoardModel;
+use App\resource\ResourceModel;
 
 /**
  * 관리자
@@ -18,6 +19,8 @@ use App\board\BoardModel;
  *   /admin/memberPassReset  임시 비밀번호 발급 (POST)
  *   /admin/dept             부서 목록·등록·수정
  *   /admin/deptProc         부서 저장 (POST)
+ *   /admin/resource         자원(회의실·장비) 목록·등록·수정
+ *   /admin/resourceProc     자원 저장 (POST)
  *   /admin/board            게시판 목록
  *   /admin/boardForm        게시판 등록·수정 화면 (?nIdx= 있으면 수정)
  *   /admin/boardProc        게시판 저장 (POST)
@@ -28,6 +31,7 @@ Class AdminController extends BaseController
     protected $oMemberModel;
     protected $oDeptModel;
     protected $oBoardModel;
+    protected $oResourceModel;
 
     // 로고 저장 폴더 (웹에서 바로 보여야 하므로 public 안)
     protected $cLogoDir = __DIR__.'/../../public/upload/logo/';
@@ -42,6 +46,7 @@ Class AdminController extends BaseController
         $this->oMemberModel  = new MemberModel();
         $this->oDeptModel    = new DeptModel();
         $this->oBoardModel   = new BoardModel();
+        $this->oResourceModel = new ResourceModel();
     }
 
     public function index()
@@ -354,6 +359,92 @@ Class AdminController extends BaseController
         }
 
         CommonClass::alertMove( '저장되었습니다.', '/admin/dept' );
+    }
+
+    /* =====================================================================
+     * 자원 관리 (회의실·공용 장비)
+     * ===================================================================== */
+
+    /**
+     * 자원 목록 (같은 화면에서 등록·수정)
+     */
+    public function resource()
+    {
+        $this->layout( 'pc/admin/resource', [
+            'cPageTitle'    => '자원 관리',
+            'aResourceList' => $this->oResourceModel->getList(),
+            'aTypeName'     => ResourceModel::$aTypeName,
+        ] );
+    }
+
+    /**
+     * 자원 저장 (nIdx 없으면 등록, 있으면 수정)
+     * 빼기 = 사용 중지 : 앞으로 남은 예약(사용 중 포함)이 있으면 불가
+     */
+    public function resourceProc()
+    {
+        $this->checkPost();
+
+        $aIn = [];
+        foreach ([ 'emType', 'cName', 'cDesc', 'cColor', 'emUse' ] As $cKey) {
+            $vVal = CommonClass::getRequest($cKey);
+            $aIn[$cKey] = is_string($vVal) ? trim($vVal) : '';
+        }
+        $nIdx  = intval( CommonClass::getRequest('nIdx') );
+        $nSort = intval( CommonClass::getRequest('nSort') );
+
+        if (!isset( ResourceModel::$aTypeName[ $aIn['emType'] ] )) {
+            CommonClass::alertMove('종류를 확인해 주세요.');
+        }
+        if ($aIn['cName'] === '' || mb_strlen($aIn['cName']) > 50) {
+            CommonClass::alertMove('이름은 1~50자로 입력해 주세요.');
+        }
+        if (mb_strlen($aIn['cDesc']) > 200) {
+            CommonClass::alertMove('설명은 200자 이하로 입력해 주세요.');
+        }
+        if (!preg_match('/^#[0-9a-fA-F]{6}$/', $aIn['cColor'])) {
+            CommonClass::alertMove('색상 값이 올바르지 않습니다.');
+        }
+
+        $aParam = [ 'emType' => $aIn['emType'], 'cName' => $aIn['cName'], 'cDesc' => $aIn['cDesc'], 'cColor' => $aIn['cColor'], 'nSort' => $nSort ];
+
+        // 등록
+        if ($nIdx < 1) {
+            if ($this->oResourceModel->existName( $aIn['cName'], 0 )) {
+                CommonClass::alertMove('이미 있는 이름입니다.');
+            }
+            if ($this->oResourceModel->insertResource( $aParam + [ 'emUse' => 'Y' ] ) < 1) {
+                CommonClass::alertMove('등록에 실패했습니다.');
+            }
+            CommonClass::alertMove( '등록되었습니다.', '/admin/resource' );
+        }
+
+        // 수정
+        $aRes = $this->oResourceModel->getResource( $nIdx );
+        if (!is_array($aRes)) {
+            CommonClass::alertMove( '없는 자원입니다.', '/admin/resource' );
+        }
+
+        $cUse = in_array($aIn['emUse'], [ 'Y', 'N' ], true) ? $aIn['emUse'] : $aRes['emUse'];
+
+        // 사용 중인 것끼리만 이름 중복 확인 (중지 상태로 저장하면 확인 안 함)
+        if ($cUse == 'Y' && $this->oResourceModel->existName( $aIn['cName'], $nIdx )) {
+            CommonClass::alertMove('이미 있는 이름입니다.');
+        }
+
+        // 남은 예약이 있으면 사용 중지 불가
+        if ($cUse == 'N' && $aRes['emUse'] == 'Y') {
+            $nCnt = $this->oResourceModel->countRemainBooking( $nIdx, date('Y-m-d H:i:s') );
+            if ($nCnt > 0) {
+                CommonClass::alertMove("남은 예약 {$nCnt}건이 있어 사용 중지할 수 없습니다. 자원 예약 화면에서 먼저 취소해 주세요.");
+            }
+        }
+
+        if (!$this->oResourceModel->updateResource( $nIdx, $aParam + [ 'emUse' => $cUse ] )) {
+            CommonClass::alertMove('저장에 실패했습니다.');
+        }
+
+        CommonClass::alertMove( '저장되었습니다.', '/admin/resource' );
     }
 
     /* =====================================================================

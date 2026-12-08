@@ -25,6 +25,7 @@ $aAdminMenu = [
     [ 'member',  '/admin/member',  'fa-users',   '사용자 관리' ],
     [ 'board',   '/admin/board',   'fa-clipboard-list', '게시판 관리' ],
     [ 'dept',    '/admin/dept',    'fa-sitemap', '부서 관리' ],
+    [ 'resource', '/admin/resource', 'fa-door-open', '자원 관리' ],
     [ 'setting', '/admin/setting', 'fa-cog',     '회사 설정' ],
 ];
 $aUriPath = explode( '/', (string)parse_url( $_SERVER['REQUEST_URI'], PHP_URL_PATH ) );
