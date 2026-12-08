@@ -12,7 +12,7 @@ $config['plugins'] = array_values(array_unique(array_merge(
 
 $config['language']         = 'ko_KR';
 $config['skin']             = 'elastic';
-$config['identities_level'] = 3;      // 신원 1개, 메일 주소 변경 불가 (본인 주소로만 발송)
+$config['identities_level'] = 4;      // 신원 1개, 서명만 편집 가능 (이름·주소 변경 불가 → 본인 이름·주소로만 발송)
 $config['session_lifetime'] = 120;    // 분
 $config['login_autocomplete'] = 0;
 $config['max_message_size'] = '25M';

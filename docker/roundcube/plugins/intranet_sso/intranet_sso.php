@@ -32,6 +32,7 @@ class intranet_sso extends rcube_plugin
     const MSG_USE_INTRANET = '인트라넷에서 메일 메뉴를 눌러 열어주세요.';
     const MSG_SSO_FAILED   = '자동 로그인에 실패했습니다. 인트라넷에서 메일 메뉴를 다시 눌러주세요.';
     const MSG_FROM_DENIED  = '본인 메일 주소로만 보낼 수 있습니다.';
+    const MSG_NAME_DENIED  = '보내는 사람 이름은 바꿀 수 없습니다.';
 
     /** @var bool 이번 요청이 SSO 요청인지 */
     private $bSsoRequest = false;
@@ -153,9 +154,16 @@ class intranet_sso extends rcube_plugin
      */
     public function storage_connect($args)
     {
-        $cEmail  = $this->valid_address(isset($args['user']) ? (string)$args['user'] : '');
+        $cUser   = isset($args['user']) ? (string)$args['user'] : '';
         $cMaster = $this->conf('intranet_sso_master_user');
         $cPass   = $this->conf('intranet_sso_master_password');
+
+        // 같은 요청 안 재접속(check_connection 등)이면 user 가 이미 '주소*마스터' → 접미사를 한 번 떼고 다시 검사 (멱등)
+        $cSuffix = self::MASTER_SEPARATOR.$cMaster;
+        if ($cMaster !== '' && strlen($cUser) > strlen($cSuffix) && substr($cUser, -strlen($cSuffix)) === $cSuffix) {
+            $cUser = substr($cUser, 0, -strlen($cSuffix));
+        }
+        $cEmail = $this->valid_address($cUser);
 
         if ($cEmail === null || $cMaster === '' || $cPass === '') {
             // 마스터로 바꾸지 않고 빈 사용자로 → 접속 실패 (fail closed)
@@ -226,10 +234,28 @@ class intranet_sso extends rcube_plugin
                 ? $args['message']->headers() : [];
             $aHeaders = is_array($aHeaders) ? array_change_key_case($aHeaders, CASE_LOWER) : [];
 
-            $bOk = isset($aHeaders['from']) && $this->header_is_only($aHeaders['from'], $cMine);
+            $aFrom = isset($aHeaders['from']) ? $this->header_only_entry($aHeaders['from'], $cMine) : null;
+            $bOk   = $aFrom !== null;
 
             if ($bOk && isset($aHeaders['sender'])) {
-                $bOk = $this->header_is_only($aHeaders['sender'], $cMine);
+                $bOk = $this->header_only_entry($aHeaders['sender'], $cMine) !== null;
+            }
+
+            // 보내는 사람 이름 : 비어 있으면 허용, 있으면 기본 신원 이름(토큰 nm 으로 만든 이름)과 같아야 함
+            if ($bOk) {
+                $cName = $this->clean_name(isset($aFrom['name']) ? (string)$aFrom['name'] : '');
+                if ($cName !== '') {
+                    $aIdent = (is_object($rcmail->user) && method_exists($rcmail->user, 'get_identity'))
+                        ? $rcmail->user->get_identity() : null;
+                    $cIdentName = $this->clean_name(is_array($aIdent) && isset($aIdent['name']) ? (string)$aIdent['name'] : '');
+
+                    if ($cIdentName === '' || $cName !== $cIdentName) {
+                        rcube::write_log('intranet_sso', 'message_before_send : 보내는 사람 이름 변경 발신 차단 ('.$cMine.')');
+                        $args['abort'] = true;
+                        $args['error'] = self::MSG_NAME_DENIED;
+                        return $args;
+                    }
+                }
             }
         }
 
@@ -336,23 +362,35 @@ class intranet_sso extends rcube_plugin
     }
 
     /**
-     * 주소 헤더에 주소가 정확히 1개이고 그것이 $cMine 인지
+     * 주소 헤더에 주소가 정확히 1개이고 그것이 $cMine 이면 그 항목(['name'=>디코딩된 이름,'mailto'=>주소,...]), 아니면 null
      */
-    private function header_is_only($mHeader, string $cMine) : bool
+    private function header_only_entry($mHeader, string $cMine) : ?array
     {
         if (!is_string($mHeader) || $mHeader === '') {
-            return false;
+            return null;
         }
 
         $aList = rcube_mime::decode_address_list($mHeader, null, true);
         if (!is_array($aList) || count($aList) !== 1) {
-            return false;
+            return null;
         }
 
-        $aOne = reset($aList);
+        $aOne  = reset($aList);
         $cAddr = is_array($aOne) && isset($aOne['mailto']) ? strtolower(trim((string)$aOne['mailto'])) : '';
 
-        return $cAddr === $cMine;
+        return $cAddr === $cMine ? $aOne : null;
+    }
+
+    /**
+     * 이름 비교용 정리 : 앞뒤 공백·따옴표 제거, 연속 공백 하나로
+     */
+    private function clean_name(string $cName) : string
+    {
+        $cName = trim($cName);
+        if (strlen($cName) >= 2 && $cName[0] === '"' && substr($cName, -1) === '"') {
+            $cName = trim(stripcslashes(substr($cName, 1, -1)));
+        }
+        return (string)preg_replace('/\s+/u', ' ', $cName);
     }
 
     private function h(string $cStr) : string
