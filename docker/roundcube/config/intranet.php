@@ -20,9 +20,25 @@ $config['max_message_size'] = '35M';
 
 // 서버 nginx(HTTPS) 뒤에서 동작 : 항상 https 로 간주 (보안 쿠키 등). 강제 이동(force_https)은 nginx 가 담당하므로 켜지 않음
 $config['use_https'] = true;
-// 서버 nginx → 127.0.0.1:8081 → 컨테이너로 들어오는 요청의 출발지 = mailnet 게이트웨이 (docker-compose.yml 에서 172.30.0.1 고정)
-// 이 주소의 X-Forwarded-For 만 믿고 실제 접속자 IP 를 로그에 남김
+// 서버 nginx → 127.0.0.1:8081 → 컨테이너로 들어오는 요청의 출발지 = 포트가 연결된 망의 게이트웨이(서버 자신)
+// roundcube 는 mailnet(게이트웨이 172.30.0.1 고정)과 default(DB 접속용, 대역 자동) 두 망에 있고,
+// docker 는 둘 중 "기본 경로(default route)" 가 있는 망 하나에만 포트를 연결함 → 그 게이트웨이를 /proc/net/route 에서 읽어 함께 허용
+// 이 주소들의 X-Forwarded-For 만 믿고 실제 접속자 IP 를 로그에 남김 (게이트웨이 = 서버 호스트 자신이라 신뢰 수준 동일)
 $config['proxy_whitelist'] = ['172.30.0.1'];
+$aRoute = @file('/proc/net/route', FILE_IGNORE_NEW_LINES);
+if (is_array($aRoute)) {
+    foreach ($aRoute as $cLine) {
+        $aCol = preg_split('/\s+/', trim($cLine));
+        // 열 : Iface Destination Gateway ... (16진수, 바이트 역순). Destination 00000000 = 기본 경로
+        if (count($aCol) >= 3 && $aCol[1] === '00000000' && preg_match('/^[0-9A-Fa-f]{8}$/', $aCol[2]) && $aCol[2] !== '00000000') {
+            $cGw = implode('.', array_map('hexdec', array_reverse(str_split($aCol[2], 2))));
+            if (!in_array($cGw, $config['proxy_whitelist'], true)) {
+                $config['proxy_whitelist'][] = $cGw;
+            }
+        }
+    }
+}
+unset($aRoute, $cLine, $aCol, $cGw);
 
 // 메일서버 (같은 docker 네트워크의 mailserver 컨테이너, 인증서는 mail.devhong.shop)
 $config['imap_host'] = 'ssl://mailserver:993';

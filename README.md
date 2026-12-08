@@ -57,6 +57,8 @@ docker compose logs app       # "설치 토큰" 확인
 
 인스턴스 > 네트워킹 > IPv4 방화벽 : **SSH(22), 25, 80, 443 만** 허용. (8080·8081·3307·465·587·993 은 추가하지 않음)
 
+**IPv6 방화벽에는 25 를 열지 않음** (IPv6 를 켰다면 22·80·443 만). 메일서버는 IPv4 로만 25 를 받음(`0.0.0.0:25:25`) — IPv6 로 받으면 docker 를 거치며 보낸 쪽 IP 가 `172.30.0.1` 로 바뀌어 스팸 검사(Rspamd)·차단(Fail2ban)이 실제 IP 를 모르게 됨
+
 ### 3. DNS (도메인 구매처)
 
 | 종류 | 이름 | 값 |
@@ -103,11 +105,13 @@ server {
 ```bash
 sudo ln -s /etc/nginx/sites-available/intranet /etc/nginx/sites-enabled/
 sudo nginx -t && sudo systemctl reload nginx
-sudo certbot --nginx -d intra.devhong.shop -d mail.devhong.shop    # 또는 도메인별로 따로
-sudo ls /etc/letsencrypt/live/                                        # mail.devhong.shop 폴더가 있어야 메일서버가 시작됨
+sudo certbot --nginx -d intra.devhong.shop     # 인트라넷 인증서 (이미 받았으면 생략)
+sudo certbot --nginx -d mail.devhong.shop      # 메일 인증서 : 반드시 따로 받기
+sudo ls /etc/letsencrypt/live/                 # mail.devhong.shop 폴더가 있어야 메일서버가 시작됨
 ```
 
-- 메일서버는 `/etc/letsencrypt/live/mail.devhong.shop/` 인증서를 읽음 → 두 도메인을 한 인증서로 받으면 폴더 이름이 `intra.devhong.shop` 이 될 수 있으므로 **`mail.devhong.shop` 은 따로 받는 것을 권장** (`sudo certbot --nginx -d mail.devhong.shop`)
+- 기존 intra nginx 설정이 이미 있으면 위 설정 중 `mail.devhong.shop` server 블록만 추가하고, 인증서도 `mail.devhong.shop` 것만 받음
+- 메일서버·`mail-setup.sh` 는 `/etc/letsencrypt/live/mail.devhong.shop/` 인증서를 읽음 → `-d intra... -d mail...` 처럼 한 번에 받으면 폴더 이름이 `intra.devhong.shop` 이 되어 `mail-setup.sh` 가 중단되므로 **도메인별로 따로** 받을 것
 - 인증서 갱신은 certbot 이 자동으로 함. 메일서버가 새 인증서를 못 읽은 것 같으면 `docker compose --profile mail restart mailserver`
 
 ### 5. 1회 설정 → 실행
@@ -118,12 +122,15 @@ sudo sh docker/mail-setup.sh            # 다시 실행해도 안전 (있는 것
 docker compose --profile mail up -d --build
 ```
 
+- 관리자 아이디 : `mail-setup.sh` 는 기본으로 `MAIL_ADMIN=hong` → `hong@devhong.shop` 계정을 만들고 `postmaster@`·`abuse@` 를 여기로 보냄. 다른 아이디로 하려면 `MAIL_ADMIN=아이디 sudo -E sh docker/mail-setup.sh` (이 아이디는 **인트라넷에 이미 있는 회원 아이디**여야 함 — 그래야 그 직원이 메뉴 "메일" 로 postmaster·abuse 메일을 받아 봄)
+- 이 기능이 들어간 버전으로 처음 `git pull` 한 뒤 첫 `up` 에서는 설정이 바뀐 컨테이너가 잠깐 다시 만들어짐 (몇 초 끊김). 메일용 내부망 `172.30.0.0/24` 가 서버의 다른 망과 겹치지 않는지 먼저 확인 : `docker network ls` (+ `docker network inspect 망이름` 의 Subnet), `ip route`
+
 `mail-setup.sh` 가 하는 일 :
 - 자동 로그인 키 `data/config/mail.php` 생성 + 같은 값을 `.env` 의 `MAIL_SSO_KEY` 로
 - `.env` 에 `MAIL_MASTER_USER=rcmaster`, `MAIL_MASTER_PASSWORD`, `ROUNDCUBE_DB_PASSWORD` (랜덤, 화면에 안 나옴) 등 추가
 - MariaDB 에 `roundcube` DB·계정, `intranet_sso_nonce` 테이블
 - 스왑 2GB (`/swapfile`, `/etc/fstab`) — 이미 스왑이 있으면 건너뜀
-- mailserver 시작 → 계정이 하나도 없으면 관리자 계정 `hong@devhong.shop`, Dovecot 마스터 계정, DKIM 키, `postmaster@`·`abuse@` → `hong@` 별칭
+- mailserver 시작 → 계정이 하나도 없으면 관리자 계정 `hong@devhong.shop`(`MAIL_ADMIN`, 위 참고), Dovecot 마스터 계정, DKIM 키, `postmaster@`·`abuse@` → `hong@` 별칭
 - 마지막에 **DNS 에 등록할 레코드(DKIM 포함)와 cron 줄**을 출력 → DKIM TXT 를 DNS 에 등록
 
 이후 메일 기능을 쓰는 동안은 항상 `--profile mail` 을 붙입니다 (예 : `docker compose --profile mail up -d`, `docker compose --profile mail ps`).

@@ -55,9 +55,8 @@ services:
       # 메일 계정 요청 큐 : 웹(PHP)이 쓸 수 있는 메일 관련 폴더는 이것 하나 (서버 cron 의 mail-queue.sh 가 처리)
       # 메일 기능을 안 써도 빈 폴더로 연결될 뿐 무해
       - ./data/mail/queue:/var/www/intranet/mailqueue
-    networks:
-      - default
-      - mailnet
+    # 네트워크 : 기본(default) 망만 사용 (networks 를 적지 않음 = 이 브랜치 이전과 동일)
+    # 메일서버 내부망(mailnet)에는 붙지 않음 → 웹이 메일서버 내부 포트(993·465 등)에 닿지 못함
 
   db:
     image: mariadb:11.4
@@ -80,9 +79,8 @@ services:
       interval: 5s
       timeout: 5s
       retries: 30
-    networks:
-      - default
-      - mailnet
+    # 네트워크 : 기본(default) 망만 사용 (메일을 안 써도 지금과 동일)
+    # mailserver 는 default 망에 없으므로 DB(3306)에 닿지 못함. roundcube 만 default 망에 추가로 붙어 DB 를 씀
 
   # ===================================================================
   # 여기부터 회사 메일 (profile mail) : --profile mail 을 줄 때만 실행
@@ -107,7 +105,8 @@ services:
       RELAY_PASSWORD: ${RELAY_PASSWORD:-}
     ports:
       # 외부 공개는 25(메일 받기)만. 993·465·587 은 열지 않음 (Roundcube 는 docker 내부망으로 접속)
-      - "25:25"
+      # IPv4(0.0.0.0) 에만 엶 : IPv6 로 받으면 docker-proxy 를 거쳐 출발지가 172.30.0.1 로 보여 Rspamd·Fail2ban 이 실제 IP 를 모름
+      - "0.0.0.0:25:25"
     cap_add:
       # Fail2ban 이 iptables 로 차단하려면 필요
       - NET_ADMIN
@@ -173,9 +172,16 @@ services:
       mailnet:
         # 고정 IP : Dovecot 마스터 로그인 허용(allow_nets)·Fail2ban 예외가 이 주소 하나만 가리킴
         ipv4_address: 172.30.0.10
+      # DB 접속용 : db 가 있는 기본(default) 망에 roundcube 만 추가로 붙음
+      # compose 는 profile 에 따라 db 의 네트워크를 바꿀 수 없음 → db 에 별도 망(rcdb 등)을 붙이면 메일을 안 쓰는 설치에도
+      # 그 망이 생기고 db 가 다시 만들어지므로, 반대로 roundcube 를 default 망에 붙이는 방식을 씀
+      # (default 망 = app·db·roundcube. mailserver 는 없음). 프록시 출발지 주소는 intranet.php 의 proxy_whitelist 참고
+      default: {}
 
 networks:
-  # 메일용 내부망 (roundcube 고정 IP 를 위해 서브넷 지정). app·db 는 기존 default 망도 그대로 사용
+  # 메일용 내부망 : mailserver + roundcube 만 (app·db 는 붙지 않음)
+  # --profile mail 로 실행할 때만 만들어짐 (profile 없이 up 하면 이 망은 생기지 않음)
+  # roundcube 고정 IP 를 위해 서브넷 지정 → 서버의 다른 망과 겹치지 않아야 함 (README "회사 메일" 5단계)
   mailnet:
     ipam:
       config:
