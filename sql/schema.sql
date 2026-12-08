@@ -155,6 +155,40 @@ CREATE TABLE IF NOT EXISTS `TBL_CALENDAR` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='캘린더 일정';
 
 -- =====================================================================
+-- 자원 예약
+-- =====================================================================
+
+-- 자원 (회의실·공용 장비)
+CREATE TABLE IF NOT EXISTS `TBL_RESOURCE` (
+    `nIdx`        INT UNSIGNED  NOT NULL AUTO_INCREMENT,
+    `emType`      ENUM('ROOM','EQUIP') NOT NULL DEFAULT 'ROOM' COMMENT '종류 (회의실 / 장비)',
+    `cName`       VARCHAR(50)   NOT NULL                    COMMENT '이름',
+    `cDesc`       VARCHAR(200)  NOT NULL DEFAULT ''         COMMENT '설명 (위치, 수용 인원 등)',
+    `cColor`      VARCHAR(7)    NOT NULL DEFAULT '#3b82f6'  COMMENT '예약 표시 색 (#RRGGBB)',
+    `nSort`       INT           NOT NULL DEFAULT 0          COMMENT '정렬 순서',
+    `emUse`       ENUM('Y','N') NOT NULL DEFAULT 'Y'        COMMENT '사용 여부 (N = 사용 중지, 예약 화면에서 숨김)',
+    `dtDate`      DATETIME      NOT NULL                    COMMENT '등록일',
+    PRIMARY KEY (`nIdx`),
+    KEY `idx_use` (`emUse`, `emType`, `nSort`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='예약 자원';
+
+-- 자원 예약
+CREATE TABLE IF NOT EXISTS `TBL_RESOURCE_BOOKING` (
+    `nIdx`          INT UNSIGNED  NOT NULL AUTO_INCREMENT,
+    `nResourceIdx`  INT UNSIGNED  NOT NULL                  COMMENT '자원',
+    `nMemberIdx`    INT UNSIGNED  NOT NULL                  COMMENT '예약자',
+    `cTitle`        VARCHAR(100)  NOT NULL                  COMMENT '용도',
+    `dtStart`       DATETIME      NOT NULL                  COMMENT '시작',
+    `dtEnd`         DATETIME      NOT NULL                  COMMENT '종료 (이 시각은 포함하지 않음)',
+    `emDel`         ENUM('Y','N') NOT NULL DEFAULT 'N'      COMMENT '취소 여부',
+    `dtDate`        DATETIME      NOT NULL                  COMMENT '등록일',
+    `dtUpdate`      DATETIME      NULL                      COMMENT '수정일',
+    PRIMARY KEY (`nIdx`),
+    KEY `idx_range` (`nResourceIdx`, `emDel`, `dtStart`, `dtEnd`),
+    KEY `idx_nMemberIdx` (`nMemberIdx`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='자원 예약';
+
+-- =====================================================================
 -- 업무
 -- =====================================================================
 
