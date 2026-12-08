@@ -15,6 +15,9 @@ Class SettingModel extends models
         'cLogoFile'    => '',           // public/upload/logo/ 안의 파일명
         'cFaviconFile' => '',
         'cMainColor'   => '#007bff',    // 대표색 (상단바·버튼)
+        'emMailUse'    => 'N',          // 사내 메일 사용 여부 (Y/N)
+        'cMailDomain'  => '',           // 메일 도메인 (예: example.com)
+        'cWebmailUrl'  => '',           // 웹메일 주소 (https://...)
     ];
 
     public function __construct()

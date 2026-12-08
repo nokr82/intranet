@@ -8,6 +8,8 @@ use App\admin\DeptModel;
 use App\member\MemberModel;
 use App\board\BoardModel;
 use App\resource\ResourceModel;
+use App\mail\MailAddress;
+use App\mail\MailQueue;
 
 /**
  * 관리자
@@ -17,6 +19,7 @@ use App\resource\ResourceModel;
  *   /admin/memberForm       사용자 등록·수정 화면 (?nIdx= 있으면 수정)
  *   /admin/memberProc       사용자 등록·수정 저장 (POST)
  *   /admin/memberPassReset  임시 비밀번호 발급 (POST)
+ *   /admin/mailBulkCreate   사용 중인 직원 메일 계정 일괄 생성 요청 (POST)
  *   /admin/dept             부서 목록·등록·수정
  *   /admin/deptProc         부서 저장 (POST)
  *   /admin/resource         자원(회의실·장비) 목록·등록·수정
@@ -84,6 +87,28 @@ Class AdminController extends BaseController
             CommonClass::alertMove('대표색 형식이 올바르지 않습니다.');
         }
 
+        // 사내 메일 (기본 꺼짐)
+        $cMailUse = CommonClass::getRequest('emMailUse');
+        if (!in_array($cMailUse, [ 'Y', 'N' ], true)) {
+            CommonClass::alertMove('메일 사용 여부 값이 올바르지 않습니다.');
+        }
+
+        $cMailDomain = CommonClass::getRequest('cMailDomain');
+        $cMailDomain = is_string($cMailDomain) ? strtolower(trim($cMailDomain)) : '';
+        if ($cMailDomain != '' && (strlen($cMailDomain) > 100 || !preg_match('/^[a-z0-9-]+(\.[a-z0-9-]+)+$/', $cMailDomain))) {
+            CommonClass::alertMove('메일 도메인 형식이 올바르지 않습니다. (예: example.com)');
+        }
+
+        $cWebmailUrl = CommonClass::getRequest('cWebmailUrl');
+        $cWebmailUrl = is_string($cWebmailUrl) ? rtrim(trim($cWebmailUrl), '/') : '';
+        if ($cWebmailUrl != '' && (strlen($cWebmailUrl) > 200 || !preg_match('#^https://[^\s/?\#]+(/[^\s?\#]*)?$#', $cWebmailUrl) || filter_var($cWebmailUrl, FILTER_VALIDATE_URL) === false)) {
+            CommonClass::alertMove('웹메일 주소는 https:// 로 시작하는 주소로 입력해 주세요.');
+        }
+
+        if ($cMailUse == 'Y' && ($cMailDomain == '' || $cWebmailUrl == '')) {
+            CommonClass::alertMove('메일을 사용하려면 메일 도메인과 웹메일 주소를 입력해 주세요.');
+        }
+
         // 로고 / 파비콘 업로드 (선택)
         $aUpload = [];
         foreach ([ 'cLogoFile' => 'logo', 'cFaviconFile' => 'favicon' ] As $cKey => $cPrefix) {
@@ -105,6 +130,9 @@ Class AdminController extends BaseController
         // 저장
         $this->oSettingModel->setSetting( 'cCompanyName', $cCompanyName );
         $this->oSettingModel->setSetting( 'cMainColor', $cMainColor );
+        $this->oSettingModel->setSetting( 'emMailUse', $cMailUse );
+        $this->oSettingModel->setSetting( 'cMailDomain', $cMailDomain );
+        $this->oSettingModel->setSetting( 'cWebmailUrl', $cWebmailUrl );
 
         foreach ($aUpload As $cKey => $cFileName) {
             $this->oSettingModel->setSetting( $cKey, $cFileName );
@@ -239,12 +267,16 @@ Class AdminController extends BaseController
                 CommonClass::alertMove('저장에 실패했습니다.');
             }
 
-            CommonClass::alertMove( '저장되었습니다.', '/admin/memberForm?nIdx='.$nIdx );
+            // 사용 여부가 바뀌면 메일 계정 요청 (메일 꺼짐이면 아무것도 하지 않음)
+            $cMailNote = $this->mailRequestNote( MailAddress::planUseChange( (string)$aTarget['emUse'], $aIn['emUse'] ), (string)$aTarget['cUserId'] );
+
+            CommonClass::alertMove( '저장되었습니다.'.$cMailNote, '/admin/memberForm?nIdx='.$nIdx );
         }
 
         // ---- 등록 ----
-        if (!preg_match('/^[a-z0-9_.]{3,30}$/', $aIn['cUserId'])) {
-            CommonClass::alertMove('아이디는 영문 소문자·숫자·_ . 로 3~30자입니다.');
+        // 아이디 규칙은 메일 사용 여부와 상관없이 항상 적용 (메일 주소 앞부분으로 쓰일 수 있으므로)
+        if (!MailAddress::isValidLocal($aIn['cUserId'])) {
+            CommonClass::alertMove('아이디는 영문 소문자·숫자·_ . 로 3~30자이며, 점은 처음·끝·연속으로 쓸 수 없습니다.');
         }
         if ($this->oMemberModel->existUserId( $aIn['cUserId'] )) {
             CommonClass::alertMove('이미 사용 중인 아이디입니다.');
@@ -264,10 +296,98 @@ Class AdminController extends BaseController
             CommonClass::alertMove('등록에 실패했습니다.');
         }
 
+        // 등록 직후 메일 계정 생성 요청 (사용 중인 직원만)
+        $cMailNote = $aIn['emUse'] == 'Y' ? $this->mailRequestNote( 'add', $aIn['cUserId'] ) : '';
+
         CommonClass::alertMove(
-            "등록되었습니다.\n\n아이디 : {$aIn['cUserId']}\n임시 비밀번호 : {$cTempPass}\n\n첫 로그인 때 비밀번호 변경 화면이 뜹니다.",
+            "등록되었습니다.\n\n아이디 : {$aIn['cUserId']}\n임시 비밀번호 : {$cTempPass}\n\n첫 로그인 때 비밀번호 변경 화면이 뜹니다.".$cMailNote,
             '/admin/memberForm?nIdx='.$nNewIdx
         );
+    }
+
+    /**
+     * 메일 기능이 켜져 있고 도메인이 있으면 도메인, 아니면 빈 문자열
+     */
+    protected function getMailDomain() : string
+    {
+        $aSetting = $this->viewClass->__getShareDataVal('setting');
+
+        if (!is_array($aSetting) || ($aSetting['emMailUse'] ?? 'N') !== 'Y') {
+            return '';
+        }
+
+        return (string)($aSetting['cMailDomain'] ?? '');
+    }
+
+    /**
+     * 직원 저장 후 메일 계정 요청을 큐에 남기고, alert 에 덧붙일 문구를 돌려준다.
+     * - 메일 꺼짐이거나 요청할 게 없으면 빈 문자열 (큐 파일도 만들지 않음)
+     * - 큐 쓰기 실패는 직원 저장을 막지 않고 안내 문구만 붙인다
+     */
+    protected function mailRequestNote( string $cAction, string $cUserId ) : string
+    {
+        $cDomain = $this->getMailDomain();
+
+        if ($cAction == '' || $cDomain == '') {
+            return '';
+        }
+
+        $cEmail = MailAddress::toAddress( $cUserId, $cDomain );
+
+        if ($cEmail == '') {
+            return "\n\n이 아이디는 메일 주소 규칙에 맞지 않아 메일 계정을 만들지 않았습니다.";
+        }
+
+        $oQueue = new MailQueue( MailQueue::defaultDir() );
+
+        if (!$oQueue->request( $cAction, $cEmail )) {
+            return "\n\n메일 계정 반영 실패, 일괄 생성 버튼으로 다시 시도";
+        }
+
+        return "\n\n메일 계정은 1분 안에 반영됩니다.";
+    }
+
+    /**
+     * 사용 중인 직원 전체의 메일 계정 생성 요청 (이미 있는 계정은 서버 스크립트가 건너뜀)
+     */
+    public function mailBulkCreate()
+    {
+        $this->checkPost();
+
+        $cDomain = $this->getMailDomain();
+        if ($cDomain == '') {
+            CommonClass::alertMove( '메일 기능이 꺼져 있거나 메일 도메인이 비어 있습니다.', '/admin/setting' );
+        }
+
+        $oQueue  = new MailQueue( MailQueue::defaultDir() );
+        $nOk     = 0;
+        $nFail   = 0;
+        $aSkip   = [];
+
+        foreach ($this->oMemberModel->getActiveUserIds() As $cUserId) {
+            $cEmail = MailAddress::toAddress( $cUserId, $cDomain );
+
+            if ($cEmail == '') {
+                $aSkip[] = $cUserId;
+            }
+            elseif ($oQueue->request( 'add', $cEmail )) {
+                $nOk++;
+            }
+            else {
+                $nFail++;
+            }
+        }
+
+        $cMsg = "요청 {$nOk}건";
+        if (COUNT($aSkip) > 0) {
+            $cMsg .= ', 건너뛴 아이디: '.implode(', ', array_slice($aSkip, 0, 30));
+            if (COUNT($aSkip) > 30) { $cMsg .= ' 외 '.(COUNT($aSkip) - 30).'개'; }
+        }
+        if ($nFail > 0) {
+            $cMsg .= "\n\n큐 쓰기에 실패한 요청이 {$nFail}건 있습니다. mailqueue 폴더 권한을 확인한 뒤 다시 시도해 주세요.";
+        }
+
+        CommonClass::alertMove( $cMsg, '/admin/setting' );
     }
 
     /**

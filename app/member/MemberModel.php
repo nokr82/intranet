@@ -189,6 +189,23 @@ Class MemberModel extends models
     }
 
     /**
+     * 사용 중(emUse=Y)인 직원의 아이디 목록 (메일 계정 일괄 생성용)
+     */
+    public function getActiveUserIds() : array
+    {
+        $aResult = [];
+
+        try {
+            $oData = $this->connection()->getAll( "SELECT `cUserId` FROM `TBL_MEMBER` WHERE `emUse` = 'Y' ORDER BY `nIdx`" );
+
+            foreach ($oData As $aRow) {
+                $aResult[] = (string)$aRow['cUserId'];
+            }
+        } catch (Exception $e) { }
+
+        return $aResult;
+    }
+    /**
      * 사용 중인 관리자 수 (nExceptIdx 회원은 제외하고 셈)
      * - 마지막 관리자를 일반으로 바꾸거나 중지하는 것을 막을 때 사용
      */

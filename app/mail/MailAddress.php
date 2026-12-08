@@ -23,4 +23,16 @@ class MailAddress
     {
         return self::isValidLocal($cUserId) ? $cUserId.'@'.$cDomain : '';
     }
+
+    /**
+     * 사용 여부 변화 → 메일 계정 요청 종류 : N→Y 는 add, Y→N 은 del, 그 외는 빈 문자열
+     */
+    public static function planUseChange( string $cBefore, string $cAfter ) : string
+    {
+        if ($cBefore === $cAfter) {
+            return '';
+        }
+
+        return $cAfter === 'Y' ? 'add' : ($cBefore === 'Y' ? 'del' : '');
+    }
 }

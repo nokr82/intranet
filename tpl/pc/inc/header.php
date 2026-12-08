@@ -145,6 +145,14 @@ $bBoardOpen   = $cMenu == 'board';
                             </p>
                         </a>
                     </li>
+                    <?php if ($aMenu[0] == 'chat' && ($setting['emMailUse'] ?? 'N') == 'Y') { ?>
+                    <li class="nav-item">
+                        <a href="/mail/go" target="_blank" rel="noopener" class="nav-link">
+                            <i class="nav-icon fas fa-envelope"></i>
+                            <p>메일</p>
+                        </a>
+                    </li>
+                    <?php } ?>
                     <?php } ?>
 
                     <?php if ($bAdmin) { ?>

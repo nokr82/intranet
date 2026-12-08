@@ -53,6 +53,32 @@ $cMainColor = preg_match('/^#[0-9a-fA-F]{6}$/', $setting['cMainColor']) ? $setti
                         </div>
                         <small class="form-text text-muted">버튼·카드 테두리·선택된 메뉴 색상</small>
                     </div>
+
+                    <hr>
+                    <h5 class="mb-3">메일</h5>
+
+                    <div class="form-group">
+                        <label for="emMailUse">사내 메일 사용</label>
+                        <select id="emMailUse" name="emMailUse" class="form-control" style="max-width:160px;">
+                            <option value="N" <?= ($setting['emMailUse'] ?? 'N') != 'Y' ? 'selected' : '' ?>>사용 안 함</option>
+                            <option value="Y" <?= ($setting['emMailUse'] ?? 'N') == 'Y' ? 'selected' : '' ?>>사용</option>
+                        </select>
+                        <small class="form-text text-muted">직원 등록·사용 중지는 1분 안에 메일 계정에 반영됩니다.</small>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="cMailDomain">메일 도메인</label>
+                        <input type="text" id="cMailDomain" name="cMailDomain" class="form-control" maxlength="100" placeholder="example.com"
+                               value="<?= C::h($setting['cMailDomain'] ?? '') ?>">
+                        <small class="form-text text-muted">메일 주소는 아이디@도메인 이 됩니다.</small>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="cWebmailUrl">웹메일 주소</label>
+                        <input type="text" id="cWebmailUrl" name="cWebmailUrl" class="form-control" maxlength="200" placeholder="https://mail.example.com"
+                               value="<?= C::h($setting['cWebmailUrl'] ?? '') ?>">
+                        <small class="form-text text-muted">https:// 로 시작해야 합니다.</small>
+                    </div>
                 </div>
 
                 <div class="card-footer text-right">
@@ -60,6 +86,21 @@ $cMainColor = preg_match('/^#[0-9a-fA-F]{6}$/', $setting['cMainColor']) ? $setti
                 </div>
             </form>
         </div>
+
+        <?php if (($setting['emMailUse'] ?? 'N') == 'Y') { ?>
+        <div class="card card-outline card-main">
+            <form action="/admin/mailBulkCreate" method="post" onsubmit="return confirm('사용 중인 모든 직원의 메일 계정 생성을 요청할까요?');">
+                <input type="hidden" name="_token" value="<?= C::h($cCsrfToken) ?>">
+                <div class="card-body">
+                    <h5>메일 계정 일괄 생성</h5>
+                    <p class="text-muted mb-0">이미 있는 계정은 건너뜁니다. 직원 등록·사용 중지는 1분 안에 메일 계정에 반영됩니다.</p>
+                </div>
+                <div class="card-footer text-right">
+                    <button type="submit" class="btn btn-main">메일 계정 일괄 생성</button>
+                </div>
+            </form>
+        </div>
+        <?php } ?>
     </div>
 </div>
 
