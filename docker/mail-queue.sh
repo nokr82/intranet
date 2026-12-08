@@ -1,29 +1,39 @@
 #!/bin/sh
-# 메일 계정 요청 큐 처리 (호스트 cron 에서 실행)
+# 메일 계정 요청 큐 처리 (호스트 cron 에서 실행, 프로젝트 루트에서 `sh docker/mail-queue.sh`)
 #  - add : 계정 생성 + 5G 쿼터
 #  - del : 계정 파일에서 해당 줄만 제거 (메일함 데이터는 보존. setup email del 은 절대 쓰지 않는다)
-# 환경변수 : QUEUE_DIR, ACCOUNTS_FILE, MAIL_DOMAIN, DMS
-QUEUE_DIR="${QUEUE_DIR:-./mailqueue}"
+# 환경변수 : QUEUE_DIR, FAILED_DIR, LOCK_FILE, ACCOUNTS_FILE, MAIL_DOMAIN, DMS
+# 위협 모델 : 웹 사용자는 QUEUE_DIR 안에서만 쓸 수 있다. 잠금·실패 폴더는 그 바깥에 둔다.
+QUEUE_DIR="${QUEUE_DIR:-./data/mail/queue}"
+FAILED_DIR="${FAILED_DIR:-./data/mail/queue-failed}"
+LOCK_FILE="${LOCK_FILE:-./data/mail/queue.lock}"
 ACCOUNTS_FILE="${ACCOUNTS_FILE:-./data/mail/config/postfix-accounts.cf}"
 MAIL_DOMAIN="${MAIL_DOMAIN:-devhong.shop}"
 DMS="${DMS:-docker exec mailserver setup}"
 
 log() { echo "$(date '+%Y-%m-%d %H:%M:%S') $*"; }
 
-[ -d "$QUEUE_DIR" ] || { log "큐 폴더 없음: $QUEUE_DIR"; exit 1; }
+# 로그용 파일명 : 경로 제거 + 제어문자 제거
+safe_name() { basename "$1" | tr -d '\000-\037\177'; }
+
+[ -L "$QUEUE_DIR" ] && { log "큐 폴더가 심볼릭 링크라 중단"; exit 1; }
+[ -d "$QUEUE_DIR" ] || { log "큐 폴더 없음"; exit 1; }
+[ -L "$FAILED_DIR" ] && { log "실패 폴더가 심볼릭 링크라 중단"; exit 1; }
+mkdir -p "$FAILED_DIR" || { log "실패 폴더 생성 불가"; exit 1; }
+[ -L "$FAILED_DIR" ] && { log "실패 폴더가 심볼릭 링크라 중단"; exit 1; }
 
 # 동시 실행 방지 (flock 이 없는 환경 - 예: 로컬 Git Bash - 에서는 잠금 없이 진행)
 if command -v flock >/dev/null 2>&1; then
-    exec 9>"$QUEUE_DIR/.lock"
+    [ -L "$LOCK_FILE" ] && { log "잠금 파일이 심볼릭 링크라 중단"; exit 1; }
+    mkdir -p "$(dirname "$LOCK_FILE")"
+    exec 9>>"$LOCK_FILE"
     flock -n 9 || { log "이미 실행 중"; exit 0; }
 fi
 
-mkdir -p "$QUEUE_DIR/failed"
-
-# 파일을 failed/ 로 옮긴다
+# 파일을 실패 폴더로 옮긴다
 fail() {
-    log "실패($2): $1"
-    mv -f "$1" "$QUEUE_DIR/failed/$(basename "$1")"
+    log "실패($2): $(safe_name "$1")"
+    mv -f "$1" "$FAILED_DIR/$(basename "$1")"
 }
 
 # 계정 파일에 주소가 이미 있는가 (고정 문자열 비교)
