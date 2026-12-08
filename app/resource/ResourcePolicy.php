@@ -94,6 +94,10 @@ Class ResourcePolicy
         if (strtotime($dtStart) < strtotime($dtNow) - self::PAST_GRACE_MINUTES * 60) {
             return '시작은 지금보다 앞설 수 없습니다.';
         }
+        // 이미 끝난 예약은 취소도 못 하므로 만들지 않음
+        if (strtotime($dtEnd) <= strtotime($dtNow)) {
+            return '종료는 지금보다 뒤여야 합니다.';
+        }
 
         return self::checkLength( $dtStart, $dtEnd );
     }

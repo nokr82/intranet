@@ -432,12 +432,13 @@ Class AdminController extends BaseController
             CommonClass::alertMove('이미 있는 이름입니다.');
         }
 
-        // 남은 예약이 있으면 사용 중지 불가
+        // 사용 중지 : 남은 예약이 있으면 불가 (예약 저장과 같은 잠금 안에서 확인·저장)
         if ($cUse == 'N' && $aRes['emUse'] == 'Y') {
-            $nCnt = $this->oResourceModel->countRemainBooking( $nIdx, date('Y-m-d H:i:s') );
-            if ($nCnt > 0) {
-                CommonClass::alertMove("남은 예약 {$nCnt}건이 있어 사용 중지할 수 없습니다. 자원 예약 화면에서 먼저 취소해 주세요.");
+            $aStop = $this->oResourceModel->disableLocked( $nIdx, $aParam, date('Y-m-d H:i:s') );
+            if (!$aStop['result']) {
+                CommonClass::alertMove( $aStop['msg'] );
             }
+            CommonClass::alertMove( '저장되었습니다.', '/admin/resource' );
         }
 
         if (!$this->oResourceModel->updateResource( $nIdx, $aParam + [ 'emUse' => $cUse ] )) {

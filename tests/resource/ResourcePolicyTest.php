@@ -48,7 +48,9 @@ check('10분 허용',         ResourcePolicy::checkNew('2026-12-08 11:00:00', '2
 check('9분 거절',          ResourcePolicy::checkNew('2026-12-08 11:00:00', '2026-12-08 11:09:00', $dtNow) !== '');
 check('14일 허용',         ResourcePolicy::checkNew('2026-12-09 00:00:00', '2026-12-23 00:00:00', $dtNow) === '');
 check('14일 초과 거절',    ResourcePolicy::checkNew('2026-12-09 00:00:00', '2026-12-23 00:01:00', $dtNow) !== '');
-check('종료가 시작 이전 거절', ResourcePolicy::checkNew('2026-12-08 12:00:00', '2026-12-08 11:00:00', $dtNow) !== '');
+check('이미 끝난 새 예약 거절', ResourcePolicy::checkNew('2026-12-08 09:40:00', '2026-12-08 10:00:00', $dtNow) !== '');
+check('종료가 지금인 새 예약 거절', ResourcePolicy::checkNew('2026-12-08 09:50:00', '2026-12-08 10:05:00', $dtNow) !== '');
+check('종료가 시작 이전 거절',ResourcePolicy::checkNew('2026-12-08 12:00:00', '2026-12-08 11:00:00', $dtNow) !== '');
 
 // ---- 상태별 변경 ----
 $aOngoing = [ 'dtStart' => '2026-12-08 10:00:00', 'dtEnd' => '2026-12-08 11:00:00' ];

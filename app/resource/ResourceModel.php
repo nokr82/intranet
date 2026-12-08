@@ -97,19 +97,57 @@ Class ResourceModel extends models
     }
 
     /**
-     * 앞으로 남은 예약 수 (사용 중인 예약 포함 : 종료가 지금보다 뒤)
+     * 사용 중지 (남은 예약이 없을 때만)
+     * - BookingModel::saveLocked 와 같은 자원 행 잠금 안에서 "남은 예약 확인 → 중지" 를 하므로
+     *   확인 직후 들어온 예약이 중지된 자원에 남는 일이 없음
+     * - 남은 예약 수 조회가 실패하면 중지하지 않음
+     * aParam : 함께 저장할 값 (emType, cName, cDesc, cColor, nSort)
+     * return : [ 'result' => bool, 'msg' => 오류 문구 ]
      */
-    public function countRemainBooking( int $nIdx, String $dtNow ) : int
+    public function disableLocked( int $nIdx, Array $aParam, String $dtNow ) : Array
     {
-        $oDB   = $this->connection();
-        $dtNow = $oDB->escapeString( $dtNow );
+        $oDB     = $this->connection();
+        $aResult = [ 'result' => false, 'msg' => '저장에 실패했습니다.' ];
+        $bDone   = false;
 
-        $aRow = $oDB->getRow( "
-            SELECT COUNT(*) As `nCnt` FROM `TBL_RESOURCE_BOOKING`
-            WHERE  `nResourceIdx` = {$nIdx} AND `emDel` = 'N' AND `dtEnd` > '{$dtNow}'
-        " );
+        $oDB->transBegin();
 
-        return is_array($aRow) ? intval($aRow['nCnt']) : 0;
+        try {
+            $aRes = $oDB->getRow( "SELECT `nIdx` FROM `TBL_RESOURCE` WHERE `nIdx` = {$nIdx} FOR UPDATE" );
+            if (!is_array($aRes)) {
+                $aResult['msg'] = '없는 자원입니다.';
+                return $aResult;
+            }
+
+            $cNow = $oDB->escapeString( $dtNow );
+            $aCnt = $oDB->getRow( "
+                SELECT COUNT(*) As `nCnt` FROM `TBL_RESOURCE_BOOKING`
+                WHERE  `nResourceIdx` = {$nIdx} AND `emDel` = 'N' AND `dtEnd` > '{$cNow}'
+            " );
+            if (!is_array($aCnt)) {
+                return $aResult;
+            }
+            if (intval($aCnt['nCnt']) > 0) {
+                $aResult['msg'] = '남은 예약 '.intval($aCnt['nCnt']).'건이 있어 사용 중지할 수 없습니다. 자원 예약 화면에서 먼저 취소해 주세요.';
+                return $aResult;
+            }
+
+            if (!$oDB->update( 'TBL_RESOURCE', [ 'param' => $aParam + [ 'emUse' => 'N' ], 'where' => [ 'nIdx' => $nIdx ] ] )) {
+                return $aResult;
+            }
+
+            $oDB->transCommit();
+            $bDone = true;
+
+            return [ 'result' => true, 'msg' => '' ];
+        } catch (Exception $e) {
+            error_log( '[ERROR] '.__FILE__.'::'.__LINE__.'  -  '.$e->getMessage() );
+            return $aResult;
+        } finally {
+            if (!$bDone) {
+                $oDB->transRollback();
+            }
+        }
     }
 
     /**
