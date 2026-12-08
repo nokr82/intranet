@@ -227,9 +227,9 @@ Class CommonClass
     /**
      * 문자열 암호화 (AES-256-CBC + HMAC) : 로그인 쿠키 등에 사용
      */
-    public static function opensslEncrypt2( $str ) : String
+    public static function opensslEncrypt2( $str, string $cKey = '' ) : String
     {
-        $cKey = self::getConfig('site')['cSecretKey'];
+        $cKey = ($cKey === '') ? self::getConfig('site')['cSecretKey'] : $cKey;
 
         // 키가 없으면(config/secret.php 없음) 암호화하지 않음 → 빈 키로 만든 쿠키는 누구나 위조 가능하므로
         if (!preg_match('/^[a-f0-9]{64}$/', $cKey)) {
@@ -247,9 +247,9 @@ Class CommonClass
     /**
      * 문자열 복호화 (위조·변조 시 빈 문자열)
      */
-    public static function opensslDecrypt2( $str ) : String
+    public static function opensslDecrypt2( $str, string $cKey = '' ) : String
     {
-        $cKey = self::getConfig('site')['cSecretKey'];
+        $cKey = ($cKey === '') ? self::getConfig('site')['cSecretKey'] : $cKey;
 
         if (!preg_match('/^[a-f0-9]{64}$/', $cKey)) {
             return '';
