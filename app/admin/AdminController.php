@@ -21,6 +21,7 @@ use App\resource\ResourceModel;
  *   /admin/deptProc         부서 저장 (POST)
  *   /admin/resource         자원(회의실·장비) 목록·등록·수정
  *   /admin/resourceProc     자원 저장 (POST)
+ *   /admin/resourceDelete   자원 삭제 (POST)
  *   /admin/board            게시판 목록
  *   /admin/boardForm        게시판 등록·수정 화면 (?nIdx= 있으면 수정)
  *   /admin/boardProc        게시판 저장 (POST)
@@ -446,6 +447,21 @@ Class AdminController extends BaseController
         }
 
         CommonClass::alertMove( '저장되었습니다.', '/admin/resource' );
+    }
+
+    /**
+     * 자원 삭제 (되돌릴 수 없음) : 앞으로 남은 예약(사용 중 포함)이 있으면 불가
+     */
+    public function resourceDelete()
+    {
+        $this->checkPost();
+
+        $aDel = $this->oResourceModel->deleteLocked( intval( CommonClass::getRequest('nIdx') ), date('Y-m-d H:i:s') );
+        if (!$aDel['result']) {
+            CommonClass::alertMove( $aDel['msg'], '/admin/resource' );
+        }
+
+        CommonClass::alertMove( '삭제되었습니다.', '/admin/resource' );
     }
 
     /* =====================================================================

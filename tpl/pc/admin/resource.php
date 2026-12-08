@@ -34,7 +34,7 @@ $fnColor = function ( String $cFormId, String $cValue ) use ( $aColorList ) {
                             <th>설명 (위치, 수용 인원 등)</th>
                             <th style="width:110px;">색</th>
                             <th style="width:100px;">상태</th>
-                            <th style="width:70px;"></th>
+                            <th style="width:130px;"></th>
                         </tr>
                     </thead>
                     <tbody>
@@ -64,7 +64,12 @@ $fnColor = function ( String $cFormId, String $cValue ) use ( $aColorList ) {
                                     <option value="N" <?= $aRes['emUse'] == 'N' ? 'selected' : '' ?>>중지</option>
                                 </select>
                             </td>
-                            <td><button type="submit" form="<?= $cFormId ?>" class="btn btn-sm btn-outline-secondary">저장</button></td>
+                            <td>
+                                <button type="submit" form="<?= $cFormId ?>" class="btn btn-sm btn-outline-secondary">저장</button>
+                                <!-- 같은 form(토큰·번호)을 삭제 주소로 보냄. 저장 버튼 뒤에 두어 Enter 는 저장 -->
+                                <button type="submit" form="<?= $cFormId ?>" formaction="/admin/resourceDelete" formnovalidate class="btn btn-sm btn-outline-danger"
+                                        onclick="return confirm('이 자원을 삭제할까요? 되돌릴 수 없고, 지난 예약 기록도 화면에서 볼 수 없게 됩니다.');">삭제</button>
+                            </td>
                         </tr>
                     <?php } ?>
                     <?php if (COUNT($aResourceList) == 0) { ?>
@@ -90,7 +95,7 @@ $fnColor = function ( String $cFormId, String $cValue ) use ( $aColorList ) {
                 </form>
                 <small class="text-muted">
                     정렬 숫자가 작을수록 앞에 표시됩니다. 더 이상 쓰지 않는 자원은 "중지"로 바꾸면 예약 화면에서 빠지고 지난 예약 기록은 남습니다.
-                    앞으로 남은 예약이 있는 자원은 중지할 수 없습니다.
+                    "삭제"는 되돌릴 수 없습니다. 앞으로 남은 예약이 있는 자원은 중지하거나 삭제할 수 없습니다.
                 </small>
             </div>
         </div>

@@ -6,7 +6,7 @@ use Exception;
 
 /**
  * 예약 자원 (TBL_RESOURCE) - 회의실·공용 장비
- * - 빼기 = 사용 중지 (emUse = 'N'), 지난 예약 기록이 참조하므로 완전 삭제는 없음
+ * - 잠시 빼기 = 사용 중지 (emUse = 'N', 다시 켤 수 있음) / 완전히 빼기 = 삭제 (되돌릴 수 없음)
  */
 Class ResourceModel extends models
 {
@@ -98,16 +98,39 @@ Class ResourceModel extends models
 
     /**
      * 사용 중지 (남은 예약이 없을 때만)
-     * - BookingModel::saveLocked 와 같은 자원 행 잠금 안에서 "남은 예약 확인 → 중지" 를 하므로
-     *   확인 직후 들어온 예약이 중지된 자원에 남는 일이 없음
-     * - 남은 예약 수 조회가 실패하면 중지하지 않음
      * aParam : 함께 저장할 값 (emType, cName, cDesc, cColor, nSort)
      * return : [ 'result' => bool, 'msg' => 오류 문구 ]
      */
     public function disableLocked( int $nIdx, Array $aParam, String $dtNow ) : Array
     {
+        return $this->applyIfNoRemain( $nIdx, $dtNow, '사용 중지', function ( $oDB ) use ( $nIdx, $aParam ) {
+            return $oDB->update( 'TBL_RESOURCE', [ 'param' => $aParam + [ 'emUse' => 'N' ], 'where' => [ 'nIdx' => $nIdx ] ] );
+        } );
+    }
+
+    /**
+     * 자원 삭제 (남은 예약이 없을 때만)
+     * - 자원 행만 지움 : 지난 예약 기록(TBL_RESOURCE_BOOKING)은 DB 에 남지만 화면에는 더 이상 나오지 않음
+     * return : [ 'result' => bool, 'msg' => 오류 문구 ]
+     */
+    public function deleteLocked( int $nIdx, String $dtNow ) : Array
+    {
+        return $this->applyIfNoRemain( $nIdx, $dtNow, '삭제', function ( $oDB ) use ( $nIdx ) {
+            return $oDB->remove( 'TBL_RESOURCE', [ 'where' => [ 'nIdx' => $nIdx ] ] );
+        } );
+    }
+
+    /**
+     * 남은 예약(사용 중 포함)이 없을 때만 fnApply 실행
+     * - BookingModel::saveLocked 와 같은 자원 행 잠금 안에서 "남은 예약 확인 → 반영" 을 하므로
+     *   확인 직후 들어온 예약이 중지·삭제된 자원에 남는 일이 없음
+     * - 남은 예약 수 조회가 실패하면 반영하지 않음
+     * cAction : 안내 문구에 넣을 말 (사용 중지 / 삭제)
+     */
+    private function applyIfNoRemain( int $nIdx, String $dtNow, String $cAction, callable $fnApply ) : Array
+    {
         $oDB     = $this->connection();
-        $aResult = [ 'result' => false, 'msg' => '저장에 실패했습니다.' ];
+        $aResult = [ 'result' => false, 'msg' => $cAction.'에 실패했습니다.' ];
         $bDone   = false;
 
         $oDB->transBegin();
@@ -128,11 +151,11 @@ Class ResourceModel extends models
                 return $aResult;
             }
             if (intval($aCnt['nCnt']) > 0) {
-                $aResult['msg'] = '남은 예약 '.intval($aCnt['nCnt']).'건이 있어 사용 중지할 수 없습니다. 자원 예약 화면에서 먼저 취소해 주세요.';
+                $aResult['msg'] = '남은 예약 '.intval($aCnt['nCnt']).'건이 있어 '.$cAction.'할 수 없습니다. 자원 예약 화면에서 먼저 취소해 주세요.';
                 return $aResult;
             }
 
-            if (!$oDB->update( 'TBL_RESOURCE', [ 'param' => $aParam + [ 'emUse' => 'N' ], 'where' => [ 'nIdx' => $nIdx ] ] )) {
+            if (!$fnApply( $oDB )) {
                 return $aResult;
             }
 
