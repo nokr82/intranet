@@ -129,6 +129,38 @@ CREATE TABLE IF NOT EXISTS `TBL_BOARD_LIKE` (
     PRIMARY KEY (`nPostIdx`, `nMemberIdx`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='게시글 좋아요';
 
+-- 투표 (글 하나에 투표 하나)
+CREATE TABLE IF NOT EXISTS `TBL_BOARD_POLL` (
+    `nIdx`         INT UNSIGNED  NOT NULL AUTO_INCREMENT,
+    `nPostIdx`     INT UNSIGNED  NOT NULL                    COMMENT '게시글',
+    `emMulti`      ENUM('Y','N') NOT NULL DEFAULT 'N'        COMMENT '여러 개 선택',
+    `emAnonymous`  ENUM('Y','N') NOT NULL DEFAULT 'Y'        COMMENT '무기명',
+    `dtEnd`        DATETIME      NULL                        COMMENT '마감 일시 (NULL : 직접 마감할 때까지)',
+    `dtClose`      DATETIME      NULL                        COMMENT '직접 마감한 시각',
+    `dtDate`       DATETIME      NOT NULL,
+    PRIMARY KEY (`nIdx`),
+    UNIQUE KEY `uk_nPostIdx` (`nPostIdx`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='게시글 투표';
+
+-- 투표 후보
+CREATE TABLE IF NOT EXISTS `TBL_BOARD_POLL_ITEM` (
+    `nIdx`         INT UNSIGNED  NOT NULL AUTO_INCREMENT,
+    `nPollIdx`     INT UNSIGNED  NOT NULL                    COMMENT '투표',
+    `cName`        VARCHAR(100)  NOT NULL                    COMMENT '후보',
+    `nSort`        TINYINT UNSIGNED NOT NULL DEFAULT 0       COMMENT '순서',
+    PRIMARY KEY (`nIdx`),
+    KEY `idx_nPollIdx` (`nPollIdx`, `nSort`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='게시글 투표 후보';
+
+-- 투표 기록 (무기명이어도 1인 1회를 위해 누가 골랐는지 저장, 화면에는 보내지 않음)
+CREATE TABLE IF NOT EXISTS `TBL_BOARD_POLL_VOTE` (
+    `nPollIdx`     INT UNSIGNED  NOT NULL                    COMMENT '투표',
+    `nItemIdx`     INT UNSIGNED  NOT NULL                    COMMENT '고른 후보',
+    `nMemberIdx`   INT UNSIGNED  NOT NULL                    COMMENT '투표한 사람',
+    `dtDate`       DATETIME      NOT NULL,
+    PRIMARY KEY (`nPollIdx`, `nMemberIdx`, `nItemIdx`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='게시글 투표 기록';
+
 -- =====================================================================
 -- 캘린더
 -- =====================================================================

@@ -7,6 +7,8 @@ use App\board\BoardModel;
 use App\board\PostModel;
 use App\board\CommentModel;
 use App\board\LikeModel;
+use App\board\PollModel;
+use App\board\PollPolicy;
 
 /**
  * 게시판
@@ -21,6 +23,8 @@ use App\board\LikeModel;
  *   /board/commentProc       댓글 등록 (POST)
  *   /board/commentDelete     댓글 삭제 (POST)
  *   /board/likeProc          좋아요 누르기·취소 (ajax POST)
+ *   /board/pollVoteProc      투표하기·바꾸기·취소 (ajax POST)
+ *   /board/pollCloseProc     투표 지금 마감 (ajax POST)
  */
 Class BoardController extends BaseController
 {
@@ -28,6 +32,7 @@ Class BoardController extends BaseController
     protected $oPostModel;
     protected $oCommentModel;
     protected $oLikeModel;
+    protected $oPollModel;
     protected $aMember;
 
     // 첨부 저장 폴더 (웹 루트 밖 → 주소로 직접 접근 불가, download 로만 받음)
@@ -45,6 +50,7 @@ Class BoardController extends BaseController
         $this->oPostModel    = new PostModel();
         $this->oCommentModel = new CommentModel();
         $this->oLikeModel    = new LikeModel();
+        $this->oPollModel    = new PollModel();
         $this->aMember       = $this->viewClass->__getShareDataVal('member');
 
         $this->cFileDir  = __DIR__.'/../../files/board/';
@@ -88,6 +94,7 @@ Class BoardController extends BaseController
             'aBoard'     => $aBoard,
             'aList'      => $aList,
             'aNotice'    => $aNotice,
+            'aPollPost'  => $this->oPollModel->getPostIdxWithPoll( array_column( array_merge( $aList['rows'], $aNotice ), 'nIdx' ) ),
             'bCanWrite'  => $this->oBoardModel->canWrite( $aBoard, $this->aMember ),
         ] );
     }
@@ -117,6 +124,7 @@ Class BoardController extends BaseController
             'aLike'      => $this->oLikeModel->getInfo( intval($aPost['nIdx']), intval($this->aMember['nIdx']) ),
             'aPrevNext'  => $this->oPostModel->getPrevNext( intval($aBoard['nIdx']), intval($aPost['nIdx']) ),
             'bCanEdit'   => $this->canEditPost( $aPost ),
+            'aPollView'  => $this->buildPollView( $aPost ),
             'bIsAdmin'   => $this->aMember['emLevel'] == 'ADMIN',
         ] );
     }
@@ -156,6 +164,7 @@ Class BoardController extends BaseController
             'aFiles'     => $nIdx > 0 ? $this->oPostModel->getFiles( $nIdx ) : [],
             'bIsAdmin'   => $this->aMember['emLevel'] == 'ADMIN',
             'aConf'      => CommonClass::getConfig('site'),
+            'aPollForm'  => $this->buildPollForm( $nIdx ),
             // 이 화면에서만 쓰는 에디터 파일 (header / bottom 에서 출력)
             'aPageCss'   => [ '/plugins/summernote/summernote-bs4.min.css' ],
             'aPageJs'    => [ '/plugins/summernote/summernote-bs4.min.js', '/plugins/summernote/lang/summernote-ko-KR.min.js' ],
@@ -222,6 +231,9 @@ Class BoardController extends BaseController
             CommonClass::alertMove( '첨부는 글 1개당 '.$aConf['nFileMaxCnt'].'개까지 올릴 수 있습니다.' );
         }
 
+        // ---- 투표 검사 (글 저장 전에 확인 : 문제가 있으면 글도 저장 안 함) ----
+        $aPollInput = $this->checkPollInput( $nIdx );
+
         // ---- 저장 ----
         if ($nIdx > 0) {
             $this->oPostModel->updatePost( $nIdx, [
@@ -272,6 +284,12 @@ Class BoardController extends BaseController
             }
         }
         $this->oPostModel->recountFile( $nPostIdx );
+
+        // ---- 투표 저장 ----
+        $cPollMsg = $this->savePollInput( $nPostIdx, $aPollInput );
+        if ($cPollMsg !== '' && COUNT($aFail) == 0) {
+            CommonClass::alertMove( "글은 저장됐습니다.\n".$cPollMsg, '/board/view?nIdx='.$nPostIdx );
+        }
 
         if (COUNT($aFail) > 0) {
             CommonClass::alertMove( "글은 저장됐지만 첨부 저장에 실패했습니다.\n".implode("\n", $aFail)."\nfiles 폴더 권한을 확인하세요.", '/board/view?nIdx='.$nPostIdx );
@@ -449,6 +467,199 @@ Class BoardController extends BaseController
         $aLike = $this->oLikeModel->toggle( intval($aPost['nIdx']), intval($this->aMember['nIdx']) );
 
         CommonClass::jsonOut( [ 'result' => true, 'bLiked' => $aLike['bLiked'], 'nCnt' => $aLike['nCnt'] ] );
+    }
+
+    /**
+     * 투표하기·바꾸기·취소 (ajax)
+     * 입력 : nPostIdx, aItem[] (비우면 취소) / 응답 : { result, msg, html(투표 영역) }
+     */
+    public function pollVoteProc()
+    {
+        $this->checkPost();
+
+        $aPost = $this->getPollPostOrFail();
+        $aPoll = $this->oPollModel->getByPost( intval($aPost['nIdx']) );
+        if ($aPoll === null) {
+            CommonClass::jsonOut( [ 'result' => false, 'msg' => '없는 투표입니다.' ] );
+        }
+
+        $vItem   = CommonClass::getRequest('aItem');
+        $aChosen = is_array($vItem) ? array_values( array_unique( array_map( 'intval', $vItem ) ) ) : [];
+
+        $aSave = $this->oPollModel->vote( intval($aPoll['nIdx']), intval($this->aMember['nIdx']), $aChosen, date('Y-m-d H:i:s') );
+
+        // 실패해도(그 사이 마감 등) 최신 상태를 함께 돌려줌
+        CommonClass::jsonOut( $aSave + [ 'html' => $this->renderPoll( $aPost ) ] );
+    }
+
+    /**
+     * 투표 지금 마감 (ajax, 글쓴이·관리자)
+     */
+    public function pollCloseProc()
+    {
+        $this->checkPost();
+
+        $aPost = $this->getPollPostOrFail();
+        $aPoll = $this->oPollModel->getByPost( intval($aPost['nIdx']) );
+
+        if ($aPoll === null || !$this->canEditPost( $aPost )) {
+            CommonClass::jsonOut( [ 'result' => false, 'msg' => '마감할 권한이 없습니다.' ] );
+        }
+
+        $bOk = $this->oPollModel->close( intval($aPoll['nIdx']), date('Y-m-d H:i:s') );
+
+        CommonClass::jsonOut( [ 'result' => $bOk, 'msg' => $bOk ? '' : '마감에 실패했습니다.', 'html' => $this->renderPoll( $aPost ) ] );
+    }
+
+    /* =====================================================================
+     * 투표 내부 함수
+     * ===================================================================== */
+
+    /**
+     * ajax 투표 요청의 글 (삭제됐거나 볼 수 없는 게시판이면 실패 응답)
+     */
+    protected function getPollPostOrFail() : Array
+    {
+        $aPost = $this->oPostModel->getPost( intval( CommonClass::getRequest('nPostIdx') ) );
+
+        if (!is_array($aPost) || !$this->oPollModel->isReady()) {
+            CommonClass::jsonOut( [ 'result' => false, 'msg' => '없거나 삭제된 글입니다.' ] );
+        }
+        if (!$this->oBoardModel->canRead( $this->oBoardModel->getBoard( intval($aPost['nBoardIdx']) ), $this->aMember )) {
+            CommonClass::jsonOut( [ 'result' => false, 'msg' => '볼 권한이 없는 글입니다.' ] );
+        }
+
+        return $aPost;
+    }
+
+    /**
+     * 글 보기의 투표 정보 (투표 없으면 null)
+     */
+    protected function buildPollView( Array $aPost ) : ?Array
+    {
+        if (!$this->oPollModel->isReady()) {
+            return null;
+        }
+        $aPoll = $this->oPollModel->getByPost( intval($aPost['nIdx']) );
+        if ($aPoll === null) {
+            return null;
+        }
+
+        $nPollIdx = intval($aPoll['nIdx']);
+        $bPublic  = $aPoll['emAnonymous'] === 'N';
+        $aSum     = PollPolicy::summarize( $aPoll, $this->oPollModel->getItems($nPollIdx), $this->oPollModel->getVotes($nPollIdx, $bPublic), intval($this->aMember['nIdx']) );
+
+        return $aSum + [
+            'nPostIdx'   => intval($aPost['nIdx']),
+            'bMulti'     => $aPoll['emMulti'] === 'Y',
+            'bPublic'    => $bPublic,
+            'dtEnd'      => (string)$aPoll['dtEnd'],
+            'bClosed'    => PollPolicy::isClosed( $aPoll, date('Y-m-d H:i:s') ),
+            'bCanManage' => $this->canEditPost( $aPost ),
+        ];
+    }
+
+    /**
+     * 투표 영역 HTML (ajax 응답용)
+     */
+    protected function renderPoll( Array $aPost ) : String
+    {
+        $aView = $this->buildPollView( $aPost );
+
+        return $aView === null ? '' : $this->viewClass->views( 'pc/board/inc/poll', [ 'aPollView' => $aView ] );
+    }
+
+    /**
+     * 글쓰기 화면의 투표 칸 정보 (테이블이 없으면 null → 칸을 숨김)
+     * cMode : full(전부 수정) / end(마감 일시만) / none(수정 불가)
+     */
+    protected function buildPollForm( int $nPostIdx ) : ?Array
+    {
+        if (!$this->oPollModel->isReady()) {
+            return null;
+        }
+
+        $aPoll = $nPostIdx > 0 ? $this->oPollModel->getByPost( $nPostIdx ) : null;
+        $aForm = [ 'cMode' => 'full', 'bUse' => false, 'aItems' => [], 'emMulti' => 'N', 'emAnonymous' => 'Y', 'dtEnd' => '' ];
+
+        if ($aPoll === null) {
+            return $aForm;
+        }
+
+        $nPollIdx = intval($aPoll['nIdx']);
+        if ($this->oPollModel->countVote($nPollIdx) !== 0) {
+            $aForm['cMode'] = PollPolicy::isClosed( $aPoll, date('Y-m-d H:i:s') ) ? 'none' : 'end';
+        }
+
+        return array_merge( $aForm, [
+            'bUse'        => true,
+            'aItems'      => array_column( $this->oPollModel->getItems($nPollIdx), 'cName' ),
+            'emMulti'     => $aPoll['emMulti'],
+            'emAnonymous' => $aPoll['emAnonymous'],
+            'dtEnd'       => (string)$aPoll['dtEnd'],
+        ] );
+    }
+
+    /**
+     * 글 저장 요청의 투표 입력 검사 (문제 있으면 알림 후 종료)
+     * return : [ cMode, aNew(투표 내용 또는 null), dtEnd ] / 투표를 건드리지 않으면 null
+     */
+    protected function checkPollInput( int $nPostIdx ) : ?Array
+    {
+        $cMode = CommonClass::getRequest('cPollMode');
+
+        if (!in_array($cMode, [ 'full', 'end' ], true) || !$this->oPollModel->isReady()) {
+            return null;
+        }
+
+        $aOld     = $nPostIdx > 0 ? $this->oPollModel->getByPost( $nPostIdx ) : null;
+        $dtOldEnd = $aOld !== null && $aOld['dtEnd'] !== null ? $aOld['dtEnd'] : null;
+        $dtNow    = date('Y-m-d H:i:s');
+
+        $aRaw = [];
+        foreach ([ 'aPollItem', 'emPollMulti', 'emPollAnonymous', 'cPollEndDate', 'cPollEndTime' ] As $cKey) {
+            $aRaw[$cKey] = CommonClass::getRequest($cKey);
+        }
+
+        if ($cMode === 'end') {
+            if ($aOld === null) {
+                return null;
+            }
+            $aEnd = PollPolicy::parseEnd( (string)$aRaw['cPollEndDate'], (string)$aRaw['cPollEndTime'], $dtOldEnd, $dtNow );
+            if ($aEnd['msg'] !== '') {
+                CommonClass::alertMove( $aEnd['msg'] );
+            }
+            return [ 'cMode' => 'end', 'aNew' => null, 'dtEnd' => $aEnd['dtEnd'] ];
+        }
+
+        // 투표 넣기를 끈 경우 : 기존 투표가 있으면 없애기
+        if (CommonClass::getRequest('emPollUse') !== 'Y') {
+            return $aOld === null ? null : [ 'cMode' => 'full', 'aNew' => null, 'dtEnd' => null ];
+        }
+
+        $aNew = PollPolicy::parseInput( $aRaw, $dtOldEnd, $dtNow );
+        if ($aNew['msg'] !== '') {
+            CommonClass::alertMove( $aNew['msg'] );
+        }
+
+        return [ 'cMode' => 'full', 'aNew' => $aNew, 'dtEnd' => $aNew['dtEnd'] ];
+    }
+
+    /**
+     * 검사한 투표 입력 저장 → 오류 문구 (정상이면 빈 문자열)
+     */
+    protected function savePollInput( int $nPostIdx, ?Array $aInput ) : String
+    {
+        if ($aInput === null) {
+            return '';
+        }
+
+        if ($aInput['cMode'] === 'end') {
+            $aPoll = $this->oPollModel->getByPost( $nPostIdx );
+            return $aPoll === null ? '' : $this->oPollModel->saveEnd( intval($aPoll['nIdx']), $aInput['dtEnd'], date('Y-m-d H:i:s') )['msg'];
+        }
+
+        return $this->oPollModel->savePoll( $nPostIdx, $aInput['aNew'] )['msg'];
     }
 
     /* =====================================================================

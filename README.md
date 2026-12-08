@@ -25,6 +25,7 @@ docker compose logs app       # "설치 토큰" 확인
 
 - 업무 기능 추가 이전에 설치한 서버 : sql/schema.sql 의 "업무" 구획(TBL_PROJECT ~ TBL_TASK_FILE) CREATE 문만 DB 에서 한 번 실행 (순서 주의 : 테이블을 먼저 만든 뒤 `git pull` 할 것 — 먼저 pull 하면 헤더 배지가 /task/myCount 를 호출하며 DB 오류 로그가 쌓임)
 - 자원 예약 추가 이전에 설치한 서버 : sql/schema.sql 의 "자원 예약" 구획(TBL_RESOURCE, TBL_RESOURCE_BOOKING) CREATE 문 2개를 DB 에서 한 번 실행 (테이블을 먼저 만든 뒤 `git pull` 할 것)
+- 게시판 투표 추가 이전에 설치한 서버 : sql/schema.sql 의 TBL_BOARD_POLL, TBL_BOARD_POLL_ITEM, TBL_BOARD_POLL_VOTE CREATE 문 3개를 DB 에서 한 번 실행 (실행 전에는 투표 칸만 숨겨지고 게시판은 그대로 동작)
 - 보존 데이터는 전부 `data/` 아래 (DB, 설정, 첨부, 업로드)
 - HTTPS 는 앞단에 nginx·Caddy 등 리버스 프록시를 두고 8080 으로 넘기는 방식 권장
 - 배포 zip 만들기 : `sh docker/make-package.sh` → `dist/`

@@ -1,7 +1,7 @@
 <?php
 /**
  * 게시판 > 글 보기
- * 사용 변수 : $aBoard, $aPost, $aFiles, $aComments, $aLike, $aPrevNext, $bCanEdit, $bIsAdmin, $member
+ * 사용 변수 : $aBoard, $aPost, $aFiles, $aComments, $aLike, $aPrevNext, $bCanEdit, $bIsAdmin, $member, $aPollView (투표 없으면 null)
  */
 use App\func\CommonClass As C;
 
@@ -40,6 +40,10 @@ $oCommon = new C();
 
         <!-- 본문 : 저장할 때 HTMLPurifier 로 정제된 HTML 이라 그대로 출력 -->
         <div class="post-content"><?= $aPost['txContent'] ?></div>
+
+        <?php if ($aPollView !== null) { ?>
+        <div id="pollWrap"><?= $this->views( 'pc/board/inc/poll', [ 'aPollView' => $aPollView ] ) ?></div>
+        <?php } ?>
 
         <!-- 좋아요 : 누르면 ajax 로 누르기·취소 -->
         <div class="text-center mt-4">
@@ -126,6 +130,34 @@ $oCommon = new C();
 // jQuery 는 bottom 에서 로드되므로 DOMContentLoaded 이후 실행
 document.addEventListener('DOMContentLoaded', function () {
     var bBusy = false;
+
+    // 투표 : 응답으로 받은 투표 영역을 갈아 끼움 (다시 그려지므로 위임 방식으로 연결)
+    var bPollBusy = false;
+    function sendPoll(cUrl, oData) {
+        if (bPollBusy) { return; }
+        bPollBusy = true;
+        oData.nPostIdx = $('#pollBox').data('post');
+
+        $.post(cUrl, oData, null, 'json').done(function (oRes) {
+            if (!oRes.result) { alert(oRes.msg); }
+            if (oRes.html) { $('#pollWrap').html(oRes.html); }
+        }).fail(function () {
+            alert('투표 처리 중 오류가 발생했습니다.');
+        }).always(function () {
+            bPollBusy = false;
+        });
+    }
+    $('#pollWrap').on('click', '#btnPollVote', function () {
+        var aItem = $('#pollWrap .poll-choice:checked').map(function () { return this.value; }).get();
+        if (!aItem.length) { alert('후보를 선택해 주세요.'); return; }
+        sendPoll('/board/pollVoteProc', { aItem: aItem });
+    });
+    $('#pollWrap').on('click', '#btnPollCancel', function () {
+        sendPoll('/board/pollVoteProc', {});
+    });
+    $('#pollWrap').on('click', '#btnPollClose', function () {
+        if (confirm('투표를 지금 마감할까요? 다시 열 수 없습니다.')) { sendPoll('/board/pollCloseProc', {}); }
+    });
 
     $('#btnLike').on('click', function () {
         if (bBusy) { return; }

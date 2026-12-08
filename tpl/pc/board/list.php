@@ -1,7 +1,7 @@
 <?php
 /**
  * 게시판 > 글 목록
- * 사용 변수 : $aBoard, $aList (PostModel::getList), $aNotice (상단 고정글), $bCanWrite
+ * 사용 변수 : $aBoard, $aList (PostModel::getList), $aNotice (상단 고정글), $bCanWrite, $aPollPost (투표 있는 글 번호)
  */
 use App\func\CommonClass As C;
 
@@ -14,12 +14,13 @@ $fnDate = function ($cDate) {
 };
 
 // 목록 한 줄
-$fnRow = function ($aRow, $cNum) use ($fnDate) {
+$fnRow = function ($aRow, $cNum) use ($fnDate, $aPollPost) {
     $cHtml  = '<tr>';
     $cHtml .= '<td class="text-center text-muted small">'.$cNum.'</td>';
     $cHtml .= '<td class="text-truncate" style="max-width:0;"><a href="/board/view?nIdx='.intval($aRow['nIdx']).'" class="text-dark">'.C::h($aRow['cTitle']).'</a>';
     if (intval($aRow['nCommentCnt']) > 0) { $cHtml .= ' <span class="text-main small">['.intval($aRow['nCommentCnt']).']</span>'; }
     if (intval($aRow['nFileCnt']) > 0)    { $cHtml .= ' <i class="fas fa-paperclip text-muted small"></i>'; }
+    if (in_array(intval($aRow['nIdx']), $aPollPost, true)) { $cHtml .= ' <i class="fas fa-poll text-muted small" title="투표"></i>'; }
     $cHtml .= '</td>';
     $cHtml .= '<td class="text-nowrap">'.C::h($aRow['cName']).'</td>';
     $cHtml .= '<td class="text-nowrap text-center small">'.$fnDate($aRow['dtDate']).'</td>';

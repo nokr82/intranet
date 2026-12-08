@@ -1,7 +1,7 @@
 <?php
 /**
  * 게시판 > 글쓰기·수정
- * 사용 변수 : $aBoard, $aPost (수정이면 글, 새 글이면 빈 배열), $aFiles, $bIsAdmin, $aConf (site 설정)
+ * 사용 변수 : $aBoard, $aPost (수정이면 글, 새 글이면 빈 배열), $aFiles, $bIsAdmin, $aConf (site 설정), $aPollForm (투표 칸, null 이면 숨김)
  */
 use App\func\CommonClass As C;
 
@@ -29,6 +29,8 @@ $oCommon = new C();
 
             <!-- 에디터 : 저장 시 서버에서 HTMLPurifier 로 정제 -->
             <textarea name="txContent" id="txContent"><?= $bEdit ? C::h($aPost['txContent']) : '' ?></textarea>
+
+            <?php if ($aPollForm !== null) { echo $this->views( 'pc/board/inc/poll_form', [ 'aPollForm' => $aPollForm ] ); } ?>
 
             <?php if ($aBoard['emFile'] == 'Y') { ?>
             <div class="form-group mt-3 mb-0">
@@ -125,6 +127,26 @@ document.addEventListener('DOMContentLoaded', function () {
             alert(aErr.join('\n'));
             this.value = '';
         }
+    });
+
+    // 투표 칸 : "투표 넣기"를 켰을 때만 입력, 후보는 2~10개
+    function togglePoll() {
+        var $use = $('#emPollUse');
+        if ($use.length) { $('#pollFields').toggle($use.is(':checked')); }
+    }
+    $('#emPollUse').on('change', togglePoll);
+    togglePoll();
+
+    $('#btnPollAdd').on('click', function () {
+        if ($('#pollItems .poll-row').length >= 10) { alert('후보는 10개까지입니다.'); return; }
+        var $row = $('#pollItems .poll-row').first().clone();
+        $row.find('input').val('');
+        $('#pollItems').append($row);
+        $row.find('input').trigger('focus');
+    });
+    $('#pollItems').on('click', '.btn-poll-del', function () {
+        if ($('#pollItems .poll-row').length <= 2) { $(this).closest('.poll-row').find('input').val(''); return; }
+        $(this).closest('.poll-row').remove();
     });
 
     // 중복 등록 방지
