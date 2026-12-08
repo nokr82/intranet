@@ -113,6 +113,12 @@ chmod 600 "$ENV_FILE"
 
 MASTER_USER="$(env_get MAIL_MASTER_USER)"
 
+# SQL·명령에 그대로 넣는 값은 영문·숫자만 허용 (따옴표·특수문자로 인한 SQL 주입·명령 오동작 방지, 값은 출력하지 않음)
+for cName in MAIL_MASTER_USER MAIL_MASTER_PASSWORD ROUNDCUBE_DB_PASSWORD; do
+    env_get "$cName" | grep -Eqx '[A-Za-z0-9]+' \
+        || die ".env 의 $cName 은 영문·숫자만 쓸 수 있습니다 (값을 지운 줄 'KEY=' 로 두고 다시 실행하면 새로 만듦)"
+done
+
 # ---------------------------------------------------------------------
 # 3) roundcube DB · 계정 · nonce 테이블 (DB root 비밀번호는 db 컨테이너 안의 환경변수로만 사용)
 # ---------------------------------------------------------------------
@@ -128,7 +134,7 @@ done
 # intranet_sso_nonce : 플러그인의 1회용 토큰 기록. 이름·컬럼은 플러그인 쿼리와 동일 (table_prefix 없음)
 #   cNonce = 토큰 랜덤값(32자 hex). 기본키 → 같은 토큰의 두 번째 INSERT 실패 = 재사용 거부
 #   nExpire = 토큰 만료시각(unix time). 지난 행은 플러그인이 지움
-# 비밀번호는 stdin(SQL)으로만 전달 → 명령줄·화면에 나오지 않음. 값은 hex 라 따옴표 문제 없음
+# 비밀번호는 stdin(SQL)·MYSQL_PWD 환경변수로만 전달 → 명령줄(ps)·화면에 나오지 않음. 값은 위에서 영문·숫자만 확인
 {
     cRcPw="$(env_get ROUNDCUBE_DB_PASSWORD)"
     printf '%s\n' \
@@ -143,7 +149,7 @@ done
         "  PRIMARY KEY (cNonce)," \
         "  KEY idx_nExpire (nExpire)" \
         ") ENGINE=InnoDB DEFAULT CHARSET=ascii COLLATE=ascii_bin;"
-} | docker compose exec -T db sh -c 'exec mariadb -uroot -p"$MARIADB_ROOT_PASSWORD"' \
+} | docker compose exec -T db sh -c 'MYSQL_PWD="$MARIADB_ROOT_PASSWORD" exec mariadb -uroot' \
     || die "roundcube DB 설정 실패 (docker compose logs db 확인)"
 say "roundcube DB · 계정 · intranet_sso_nonce 테이블 준비 완료"
 

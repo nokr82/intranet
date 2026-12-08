@@ -155,6 +155,10 @@ Roundcube 가 메일서버로 보낼 때의 인증 방식. 서버 시험 결과(
 | `master` (기본) | `직원주소*rcmaster` + 마스터 비밀번호로 SMTP 인증 → 메일서버가 로그인한 주소로만 발송 허용 |
 | `internal` | Roundcube 컨테이너(172.30.0.10) 하나만 무인증 발송 허용, 보내는 사람 검사는 Roundcube 플러그인이 함 |
 
+발송 한도(Rspamd, `docker/mailserver/rspamd/override.d/ratelimit.conf`) : `master` 는 로그인 사용자당 1시간 200통(`user`).
+`internal` 은 SMTP 로그인이 없어 `user` 한도가 적용되지 않으므로, 봉투 발신자가 `@devhong.shop` 인 메일을 **발신 주소당 1시간 200통**(`own_domain_sender`)으로 따로 제한합니다
+(플러그인이 봉투 발신자 = 로그인 주소로 강제하므로 사실상 직원 1명당 200통). 도메인을 바꾸면 이 파일의 `devhong.shop` 도 바꿀 것.
+
 바꾸는 법 : `.env` 의 `MAIL_SMTP_MODE` 수정 후 두 컨테이너를 다시 만들기 (설정 파일이 처음 상태에서 다시 적용되도록)
 
 ```bash

@@ -167,6 +167,8 @@ services:
       - ./docker/roundcube/plugins/intranet_sso:/var/www/html/plugins/intranet_sso:ro
       # 이미지 시작 스크립트가 /var/roundcube/config/*.php 를 기본 설정 뒤에 include → 이 파일 값이 최종
       - ./docker/roundcube/config/intranet.php:/var/roundcube/config/intranet.php:ro
+      # PHP 업로드 한도 (25MB 첨부 + 여유). 이미지가 만드는 roundcube-override.ini 보다 이름순 뒤라 이 값이 최종
+      - ./docker/roundcube/php-upload.ini:/usr/local/etc/php/conf.d/zz-intranet.ini:ro
     networks:
       mailnet:
         # 고정 IP : Dovecot 마스터 로그인 허용(allow_nets)·Fail2ban 예외가 이 주소 하나만 가리킴
@@ -178,5 +180,7 @@ networks:
     ipam:
       config:
         - subnet: 172.30.0.0/24
+          # 게이트웨이 고정 : 서버 nginx → 127.0.0.1:8081 요청이 roundcube 에 이 주소에서 온 것으로 보임 (intranet.php proxy_whitelist)
+          gateway: 172.30.0.1
           # 자동 배정은 .128 이후에서만 → 고정 IP 172.30.0.10 과 겹치지 않음
           ip_range: 172.30.0.128/25
