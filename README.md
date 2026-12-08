@@ -38,7 +38,7 @@ docker compose logs app       # "설치 토큰" 확인
 | 항목 | 값 (예시 서버) |
 |---|---|
 | 메일 도메인 / 메일 서버 | `devhong.shop` / `mail.devhong.shop` |
-| 인트라넷 / 웹메일 | `https://intra.devhong.shop` / `https://mail.devhong.shop` |
+| 인트라넷 / 웹메일 | `https://intranet.devhong.shop` / `https://mail.devhong.shop` |
 | 고정 IP | `54.116.246.201` |
 | 외부에 여는 포트 | 25(메일 받기·보내기), 80·443(서버 nginx) 만. 465·587·993·8080·8081 은 열지 않음 |
 | 메모리 상한 | mailserver 700MB, roundcube 256MB (+ 스왑 2GB) |
@@ -63,7 +63,7 @@ docker compose logs app       # "설치 토큰" 확인
 
 | 종류 | 이름 | 값 |
 |---|---|---|
-| A | `intra.devhong.shop` | `54.116.246.201` |
+| A | `intranet.devhong.shop` | `54.116.246.201` |
 | A | `mail.devhong.shop` | `54.116.246.201` |
 | MX | `devhong.shop` | `mail.devhong.shop` (우선순위 10) |
 | TXT | `devhong.shop` | `v=spf1 mx -all` |
@@ -78,7 +78,7 @@ docker compose logs app       # "설치 토큰" 확인
 # /etc/nginx/sites-available/intranet
 server {
     listen 80;
-    server_name intra.devhong.shop;
+    server_name intranet.devhong.shop;
     client_max_body_size 110m;                     # 첨부 20MB × 5개
     location / {
         proxy_pass http://127.0.0.1:8080;
@@ -105,13 +105,13 @@ server {
 ```bash
 sudo ln -s /etc/nginx/sites-available/intranet /etc/nginx/sites-enabled/
 sudo nginx -t && sudo systemctl reload nginx
-sudo certbot --nginx -d intra.devhong.shop     # 인트라넷 인증서 (이미 받았으면 생략)
+sudo certbot --nginx -d intranet.devhong.shop     # 인트라넷 인증서 (이미 받았으면 생략)
 sudo certbot --nginx -d mail.devhong.shop      # 메일 인증서 : 반드시 따로 받기
 sudo ls /etc/letsencrypt/live/                 # mail.devhong.shop 폴더가 있어야 메일서버가 시작됨
 ```
 
 - 기존 intra nginx 설정이 이미 있으면 위 설정 중 `mail.devhong.shop` server 블록만 추가하고, 인증서도 `mail.devhong.shop` 것만 받음
-- 메일서버·`mail-setup.sh` 는 `/etc/letsencrypt/live/mail.devhong.shop/` 인증서를 읽음 → `-d intra... -d mail...` 처럼 한 번에 받으면 폴더 이름이 `intra.devhong.shop` 이 되어 `mail-setup.sh` 가 중단되므로 **도메인별로 따로** 받을 것
+- 메일서버·`mail-setup.sh` 는 `/etc/letsencrypt/live/mail.devhong.shop/` 인증서를 읽음 → `-d intranet... -d mail...` 처럼 한 번에 받으면 폴더 이름이 `intranet.devhong.shop` 이 되어 `mail-setup.sh` 가 중단되므로 **도메인별로 따로** 받을 것
 - 인증서 갱신은 certbot 이 자동으로 함. 메일서버가 새 인증서를 못 읽은 것 같으면 `docker compose --profile mail restart mailserver`
 
 ### 5. 1회 설정 → 실행

@@ -13,7 +13,7 @@
 # 비밀번호는 화면에 출력하지 않음 (.env 에만 저장). 화면에 나오는 것은 DNS 에 올릴 DKIM 공개키뿐
 # 필요 : docker, openssl, root 권한 (data/config/mail.php 소유자 변경, 스왑, 메일서버 설정 파일)
 # 환경변수로 바꿀 수 있는 값 : MAIL_DOMAIN(devhong.shop) MAIL_HOST(mail.MAIL_DOMAIN) MAIL_IP(54.116.246.201)
-#                              MAIL_ADMIN(hong) INTRANET_HOST(intra.MAIL_DOMAIN)
+#                              MAIL_ADMIN(hong) INTRANET_HOST(intranet.MAIL_DOMAIN)
 # =====================================================================
 set -e
 cd "$(dirname "$0")/.."
@@ -22,7 +22,7 @@ MAIL_DOMAIN="${MAIL_DOMAIN:-devhong.shop}"
 MAIL_HOST="${MAIL_HOST:-mail.$MAIL_DOMAIN}"
 MAIL_IP="${MAIL_IP:-54.116.246.201}"
 MAIL_ADMIN="${MAIL_ADMIN:-hong}"
-INTRANET_HOST="${INTRANET_HOST:-intra.$MAIL_DOMAIN}"
+INTRANET_HOST="${INTRANET_HOST:-intranet.$MAIL_DOMAIN}"
 MASTER_USER=rcmaster
 ENV_FILE=.env
 MAIL_KEY_FILE=data/config/mail.php

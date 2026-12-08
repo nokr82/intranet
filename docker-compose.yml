@@ -160,7 +160,7 @@ services:
       MAIL_MASTER_USER: ${MAIL_MASTER_USER:-}
       MAIL_MASTER_PASSWORD: ${MAIL_MASTER_PASSWORD:-}
       MAIL_SMTP_MODE: ${MAIL_SMTP_MODE:-master}
-      INTRANET_URL: ${INTRANET_URL:-https://intra.devhong.shop}
+      INTRANET_URL: ${INTRANET_URL:-https://intranet.devhong.shop}
       TZ: Asia/Seoul
     volumes:
       - ./docker/roundcube/plugins/intranet_sso:/var/www/html/plugins/intranet_sso:ro

@@ -15,7 +15,7 @@
 - 인트라넷 PHP 코드는 **PHP 7.4 와 8.x 모두**에서 동작 (composer platform 7.4) — `str_ends_with`, `match`, named args, 생성자 프로모션 금지. Roundcube 플러그인도 로컬 테스트를 위해 7.4 호환.
 - 추가 비용 0원, 새 composer 의존성 추가 금지 (테스트도 순수 PHP 스크립트).
 - 메일 기능은 **기본 OFF**. `docker compose up -d` (profile 없음) 와 설정 `emMailUse=N` 상태에서 기존 인트라넷 동작이 바뀌면 안 됨.
-- 메일 도메인 `devhong.shop`, 메일 호스트 `mail.devhong.shop`, 웹메일 `https://mail.devhong.shop`, 인트라넷 `https://intra.devhong.shop`, 고정 IP `54.116.246.201`.
+- 메일 도메인 `devhong.shop`, 메일 호스트 `mail.devhong.shop`, 웹메일 `https://mail.devhong.shop`, 인트라넷 `https://intranet.devhong.shop`, 고정 IP `54.116.246.201`.
 - 메일 주소 = `cUserId@메일도메인`. 메일함 비밀번호는 인트라넷 비밀번호와 무관한 랜덤 값.
 - 인트라넷은 메일서버 설정 폴더(`./data/mail/config`)에 **쓰기 권한 없음**. 쓰기 가능한 건 `./data/mail/queue` 뿐.
 - 마스터 비밀번호는 Roundcube 컨테이너 환경변수에만. 인트라넷·브라우저로 절대 안 감.

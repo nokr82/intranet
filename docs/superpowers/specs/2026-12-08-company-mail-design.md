@@ -61,7 +61,7 @@
   ▼                 ▼
 ┌───────────── Lightsail (54.116.246.201) ─────────────────────────┐
 │ 서버 nginx (HTTPS, Let's Encrypt)                                 │
-│   intra.devhong.shop → 127.0.0.1:8080 (인트라넷 app)              │
+│   intranet.devhong.shop → 127.0.0.1:8080 (인트라넷 app)              │
 │   mail.devhong.shop  → 127.0.0.1:8081 (roundcube)                 │
 │                                                                    │
 │ docker compose                                                     │
@@ -154,7 +154,7 @@
      - 설계상 이 전환은 docker-mailserver 환경변수와 DNS 만 바뀌고 인트라넷·Roundcube 코드는 그대로
 2. **Lightsail 방화벽** : 25, 80, 443 만 열기 (465·587·993 은 1차에서 닫음, 8080·8081 은 열지 않음)
 3. **DNS (도메인 구매처)**
-   - `A  intra.devhong.shop → 54.116.246.201`
+   - `A  intranet.devhong.shop → 54.116.246.201`
    - `A  mail.devhong.shop  → 54.116.246.201`
    - `MX devhong.shop → mail.devhong.shop (우선순위 10)`
    - `TXT devhong.shop  "v=spf1 mx -all"`
