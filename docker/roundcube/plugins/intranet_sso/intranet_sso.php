@@ -45,7 +45,7 @@ class intranet_sso extends rcube_plugin
         $this->add_hook('startup', [$this, 'startup']);
         $this->add_hook('authenticate', [$this, 'authenticate']);
         $this->add_hook('user_create', [$this, 'user_create']);
-        $this->add_hook('login_after', [$this, 'login_done']);
+        $this->add_hook('login_after', [$this, 'login_after']);
         $this->add_hook('login_failed', [$this, 'login_done']);
         $this->add_hook('storage_connect', [$this, 'storage_connect']);
         $this->add_hook('smtp_connect', [$this, 'smtp_connect']);
@@ -137,6 +137,64 @@ class intranet_sso extends rcube_plugin
         $args['user_email'] = $this->aSso['e'];
 
         return $args;
+    }
+
+    /**
+     * login_after : SSO 로그인 성공 직후, 인트라넷에서 이름이 바뀌었으면 기본 신원의 이름만 토큰 nm 으로 맞춘다.
+     * (identities_level=4 라 직원은 이름을 못 바꾸고, user_create 는 처음 한 번만 실행되므로 여기서 갱신)
+     * 주소는 건드리지 않는다. 갱신에 실패해도 발송 검사(message_before_send)는 DB 의 신원 이름과 비교하므로 검사가 느슨해지지 않음.
+     */
+    public function login_after($args)
+    {
+        try {
+            if ($this->aSso !== null) {
+                $this->sync_identity_name($this->aSso);
+            }
+        } catch (\Throwable $e) {
+            rcube::write_log('intranet_sso', 'login_after : 이름 갱신 중 오류');
+        }
+
+        return $this->login_done($args);
+    }
+
+    /**
+     * 기본 신원 이름을 토큰 이름(nm)으로 갱신. 신원 주소가 토큰 주소와 같을 때만, 이름이 다를 때만.
+     */
+    private function sync_identity_name(array $aTok) : void
+    {
+        $rcmail = rcmail::get_instance();
+        $oUser  = $rcmail->user;
+        if (!is_object($oUser) || empty($oUser->ID) || !method_exists($oUser, 'get_identity') || !method_exists($oUser, 'update_identity')) {
+            return;
+        }
+        // 로그인한 사용자 = 토큰 주소인지 다시 확인
+        if (strtolower((string)$rcmail->get_user_name()) !== $aTok['e']) {
+            rcube::write_log('intranet_sso', 'login_after : 로그인 사용자와 토큰 주소가 달라 이름 갱신 안 함');
+            return;
+        }
+
+        $cNew = $this->clean_name((string)$aTok['nm']);
+        if ($cNew === '') {
+            return;
+        }
+
+        $aIdent = $oUser->get_identity();
+        if (!is_array($aIdent) || empty($aIdent['identity_id'])
+            || strtolower(trim(isset($aIdent['email']) ? (string)$aIdent['email'] : '')) !== $aTok['e']
+        ) {
+            rcube::write_log('intranet_sso', 'login_after : 기본 신원을 찾지 못하거나 주소가 달라 이름 갱신 안 함 ('.$aTok['e'].')');
+            return;
+        }
+
+        if ($this->clean_name(isset($aIdent['name']) ? (string)$aIdent['name'] : '') === $cNew) {
+            return;
+        }
+
+        if (!$oUser->update_identity($aIdent['identity_id'], ['name' => $cNew])) {
+            rcube::write_log('intranet_sso', 'login_after : 이름 갱신 실패 ('.$aTok['e'].')');
+            return;
+        }
+        rcube::write_log('intranet_sso', 'login_after : 보내는 사람 이름 갱신 ('.$aTok['e'].')');
     }
 
     /**
