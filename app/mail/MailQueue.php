@@ -22,6 +22,26 @@ class MailQueue
         return dirname(__DIR__, 2).'/mailqueue';
     }
 
+    /** @var int 이 프로세스에서 마지막으로 쓴 시각(마이크로초) : 같은 마이크로초가 나와도 순서가 뒤집히지 않게 */
+    private static $nLastUsec = 0;
+
+    /**
+     * 파일 이름 앞부분 : YmdHis_마이크로초(6자리) → 글자순 정렬 = 만든 순서 (같은 초 안의 del·add 순서 보장)
+     * 같은 프로세스 안에서는 앞 값보다 반드시 커지도록 1 마이크로초씩 밀어준다.
+     */
+    private static function orderKey() : string
+    {
+        $aT    = explode(' ', microtime());
+        $nUsec = (int)$aT[1] * 1000000 + (int)substr($aT[0], 2, 6);
+        if ($nUsec <= self::$nLastUsec) {
+            $nUsec = self::$nLastUsec + 1;
+        }
+        self::$nLastUsec = $nUsec;
+
+        $nSec = intdiv($nUsec, 1000000);
+        return date('YmdHis', $nSec).'_'.sprintf('%06d', $nUsec % 1000000);
+    }
+
     /**
      * 계정 생성(add) / 사용 중지(del) 요청을 파일로 남긴다. 임시 파일에 쓴 뒤 rename 하므로 반쯤 쓴 파일이 읽히지 않는다.
      */
@@ -44,7 +64,7 @@ class MailQueue
         }
 
         try {
-            $cName = date('YmdHis').'_'.bin2hex(random_bytes(4));
+            $cName = self::orderKey().'_'.bin2hex(random_bytes(4));
         } catch (\Exception $e) {
             return false;
         }

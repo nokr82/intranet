@@ -2,14 +2,29 @@
 # 메일 계정 요청 큐 처리 (호스트 cron 에서 실행, 프로젝트 루트에서 `sh docker/mail-queue.sh`)
 #  - add : 계정 생성 + 5G 쿼터
 #  - del : 계정 파일에서 해당 줄만 제거 (메일함 데이터는 보존. setup email del 은 절대 쓰지 않는다)
-# 환경변수 : QUEUE_DIR, FAILED_DIR, LOCK_FILE, ACCOUNTS_FILE, MAIL_DOMAIN, DMS
+# 환경변수 : QUEUE_DIR, FAILED_DIR, LOCK_FILE, ACCOUNTS_FILE, MAIL_DOMAIN, DMS, MAX_PER_RUN(한 번에 처리할 최대 개수, 기본 200)
 # 위협 모델 : 웹 사용자는 QUEUE_DIR 안에서만 쓸 수 있다. 잠금·실패 폴더는 그 바깥에 둔다.
+#             큐 파일을 FIFO 등으로 바꿔 읽기에서 멈추게 하는 것도 막는다 (일반 파일 확인 + 시간 제한 읽기)
+# 처리 순서 : 파일 이름 글자순 (인트라넷이 YmdHis_마이크로초_랜덤 으로 만들어 글자순 = 요청 순서)
 QUEUE_DIR="${QUEUE_DIR:-./data/mail/queue}"
 FAILED_DIR="${FAILED_DIR:-./data/mail/queue-failed}"
 LOCK_FILE="${LOCK_FILE:-./data/mail/queue.lock}"
 ACCOUNTS_FILE="${ACCOUNTS_FILE:-./data/mail/config/postfix-accounts.cf}"
 MAIL_DOMAIN="${MAIL_DOMAIN:-devhong.shop}"
 DMS="${DMS:-docker exec mailserver setup}"
+MAX_PER_RUN="${MAX_PER_RUN:-200}"
+case "$MAX_PER_RUN" in ''|*[!0-9]*|0) MAX_PER_RUN=200 ;; esac
+
+# 글자순 정렬·문자 범위를 로캘과 무관하게 바이트 기준으로
+LC_ALL=C
+export LC_ALL
+
+# 큐 파일 읽기 : 앞 1025 바이트까지만 (1024 초과 판단용), timeout 이 있으면 5초 제한 (FIFO 등으로 멈추는 것 방지)
+if command -v timeout >/dev/null 2>&1; then
+    read_head() { timeout 5 head -c 1025 "$1"; }
+else
+    read_head() { head -c 1025 "$1"; }
+fi
 
 log() { echo "$(date '+%Y-%m-%d %H:%M:%S') $*"; }
 
@@ -41,12 +56,26 @@ has_account() {
     [ -f "$ACCOUNTS_FILE" ] && awk -F'|' -v e="$1" '$1==e{f=1} END{exit f?0:1}' "$ACCOUNTS_FILE"
 }
 
+nDone=0
 for cFile in "$QUEUE_DIR"/*.json; do
-    [ -f "$cFile" ] || continue
-    [ -L "$cFile" ] && { fail "$cFile" "심볼릭 링크"; continue; }
+    # 글롭에 맞는 것이 없으면 패턴 문자열 그대로 들어옴 → 건너뜀 (FIFO 등 일반 파일이 아닌 것은 아래에서 실패 처리)
+    [ -e "$cFile" ] || [ -L "$cFile" ] || continue
 
-    # 크기 제한 후 읽기 (정상 요청은 100바이트 안팎)
-    cBody="$(head -c 1024 "$cFile" | tr -d '\r')"
+    # 한 번에 너무 많이 처리하지 않음 (나머지는 다음 cron 실행에서)
+    if [ "$nDone" -ge "$MAX_PER_RUN" ]; then
+        log "이번 실행 처리 한도($MAX_PER_RUN) 도달, 나머지는 다음 실행에서"
+        break
+    fi
+    nDone=$((nDone+1))
+
+    [ -L "$cFile" ] && { fail "$cFile" "심볼릭 링크"; continue; }
+    # 읽기 바로 직전에 일반 파일인지 다시 확인 (FIFO·장치 파일 등으로 바뀐 경우 차단)
+    [ -f "$cFile" ] || { fail "$cFile" "일반 파일 아님"; continue; }
+
+    # 크기 제한 후 읽기 (정상 요청은 100바이트 안팎). 시간 초과·읽기 오류도 실패 처리
+    if ! cBody="$(read_head "$cFile")"; then fail "$cFile" "읽기 실패"; continue; fi
+    if [ "${#cBody}" -gt 1024 ]; then fail "$cFile" "크기 초과"; continue; fi
+    cBody="$(printf '%s' "$cBody" | tr -d '\r')"
     case "$cBody" in
         *'
 '*) fail "$cFile" "여러 줄"; continue ;;

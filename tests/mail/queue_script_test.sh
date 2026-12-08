@@ -17,7 +17,7 @@ rm -f "$T/probe"
 run() {
     QUEUE_DIR="${QUEUE_DIR:-$T/q}" FAILED_DIR="$T/failed" LOCK_FILE="$T/lock/queue.lock" \
     ACCOUNTS_FILE="${ACCOUNTS_FILE:-$T/accounts.cf}" MAIL_DOMAIN=devhong.shop DMS="echo DMS" \
-    sh "$ROOT/docker/mail-queue.sh" 2>&1
+    ${TO:-} sh "$ROOT/docker/mail-queue.sh" 2>&1
 }
 reset() { rm -rf "$T/q" "$T/failed" "$T/lock"; mkdir -p "$T/q"; }
 
@@ -88,6 +88,45 @@ if [ "$HAS_LN" = 1 ]; then
     rm -f "$T/failed"
 else
     echo "  SKIP  이 환경은 ln -s 가 실제 심볼릭 링크를 만들지 못해 심볼릭 링크 케이스 3개를 건너뜀"
+fi
+
+echo "-- 8. 같은 주소 del → add 순서 (파일 이름 글자순으로 처리)"
+reset
+printf '%s\n' 'hong@devhong.shop|a' > "$T/accounts.cf"
+echo '{"action":"del","email":"hong@devhong.shop"}' > "$T/q/20261208120000_000001_aaaaaaaa.json"
+echo '{"action":"add","email":"hong@devhong.shop"}' > "$T/q/20261208120000_000002_00000000.json"
+OUT="$(run)"
+nDel="$(echo "$OUT" | grep -n '사용 중지' | head -n 1 | cut -d: -f1)"
+nAdd="$(echo "$OUT" | grep -n 'DMS email add hong@devhong.shop ' | head -n 1 | cut -d: -f1)"
+[ -n "$nDel" ] && [ -n "$nAdd" ] && [ "$nDel" -lt "$nAdd" ] && ok "del 다음 add (랜덤 부분이 작아도 시각 순서대로)" || bad "처리 순서: del=$nDel add=$nAdd"
+
+echo "-- 9. 크기 초과(1024 바이트 넘음) 거부"
+reset
+{ printf '{"action":"add","email":"big@devhong.shop"}'; head -c 1100 /dev/zero | tr '\000' ' '; } > "$T/q/big.json"
+OUT="$(run)"
+[ "$(cnt "$T/failed")" = 1 ] && echo "$OUT" | grep -q '크기 초과' && ! echo "$OUT" | grep -q 'email add' && ok "크기 초과 거부" || bad "크기 초과 처리"
+
+echo "-- 10. 한 번에 최대 MAX_PER_RUN 개만 처리"
+reset
+for i in 1 2 3 4 5; do echo "{\"action\":\"add\",\"email\":\"user$i@devhong.shop\"}" > "$T/q/00$i.json"; done
+OUT="$(MAX_PER_RUN=3 run)"
+[ "$(ls "$T"/q/*.json 2>/dev/null | wc -l | tr -d ' ')" = 2 ] && echo "$OUT" | grep -q '처리 한도(3)' && [ -f "$T/q/004.json" ] && [ -f "$T/q/005.json" ] && ok "3개 처리, 뒤의 2개는 남김" || bad "처리 한도: $(ls "$T/q")"
+OUT="$(MAX_PER_RUN=3 run)"
+[ "$(ls "$T"/q/*.json 2>/dev/null | wc -l | tr -d ' ')" = 0 ] && ok "다음 실행에서 나머지 처리" || bad "나머지 처리"
+OUT="$(MAX_PER_RUN='x;rm' run)"
+echo "$OUT" | grep -q '처리 한도' && bad "잘못된 MAX_PER_RUN" || ok "잘못된 MAX_PER_RUN 은 기본값(200)"
+
+echo "-- 11. FIFO 큐 파일 : 멈추지 않고 실패 처리"
+reset
+if mkfifo "$T/q/f.json" 2>/dev/null && [ -p "$T/q/f.json" ]; then
+    echo '{"action":"add","email":"okay@devhong.shop"}' > "$T/q/g.json"
+    # 멈추면 테스트가 끝나지 않으므로 timeout 이 있으면 30초 제한 (TO 는 run 안에서 사용)
+    if command -v timeout >/dev/null 2>&1; then TO="timeout 30"; else TO=""; fi
+    OUT="$(TO="$TO" run)"; nRc=$?
+    [ "$nRc" = 0 ] && [ ! -e "$T/q/f.json" ] && echo "$OUT" | grep -q '일반 파일 아님' && echo "$OUT" | grep -q 'email add okay@devhong.shop ' && ok "FIFO 는 failed 로, 다음 파일 계속 처리" || bad "FIFO 처리: rc=$nRc"
+    rm -f "$T/failed/f.json"
+else
+    echo "  SKIP  이 환경은 mkfifo 가 FIFO 를 만들지 못해 건너뜀"
 fi
 
 echo "  결과: 실패 $nFail"

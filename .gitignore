@@ -8,6 +8,8 @@
 .env
 /data/
 /dist/
+# 메일 계정 요청 큐 (로컬 개발에서 MailQueue::defaultDir() 가 만드는 폴더, Docker 에서는 data/mail/queue 가 연결됨)
+/mailqueue/
 
 # Dependencies (regenerate with `composer install`)
 /vendor/
