@@ -84,7 +84,11 @@
 - [ ] **Step 4: 결과 기록 후 정리**
   (a)(b) 가 기대대로면 **방식 M (마스터 SMTP 인증)**. 아니면 **방식 N (내부망 무인증 발송)**: Roundcube IP 만 `PERMIT_DOCKER=none` + Postfix `mynetworks` 에 `172.30.0.10/32` 추가, 위장 방지는 Task 5 플러그인의 `message_before_send` 훅에서 From/봉투 주소 = 로그인 주소 강제. `docker compose down -v`, `/tmp/dms-spike` 삭제.
 
-**결과:** _(실행자가 기입 : 방식 M / N, 사용한 이미지 태그, 거부 메시지 원문)_
+**결과:** 방식 M (마스터 SMTP 인증) 확정. 이미지 `ghcr.io/docker-mailserver/docker-mailserver:15.1.0`.
+별도 임시 컨테이너 대신 실제 배포(2026-12-09)의 roundcube 컨테이너(172.30.0.10)에서 시험 :
+(a) `test@devhong.shop*rcmaster` 인증 + `MAIL FROM:<test@devhong.shop>` → 250 수락,
+(b) 같은 인증 + `MAIL FROM:<hong@devhong.shop>` → RCPT 단계 553 거부,
+(c) 웹메일 자동 로그인으로 test 메일함 열림 확인.
 
 ---
 
@@ -300,3 +304,9 @@ t_eq( IntranetSsoToken::verify('', $k, 'devhong.shop', 1030), null, '빈 토큰'
   - 외부에서 993·465·587 접속 → 연결 안 됨
   - `docker compose up -d` (profile 없이) 재기동 → 인트라넷 정상
 - [ ] **Step 4: 문제 기록·수정 후 커밋** — `"Hong 사내 메일 배포 확인 결과 기록"`
+
+**배포 확인 결과 (2026-12-09):**
+- 확인됨 : DNS(MX·SPF·DKIM 2조각·DMARC·A) 조회 정상 / mail.devhong.shop 인증서(전용, 자동 갱신) / 컨테이너 4개 실행, 25 는 IPv4 만 / cron 등록 / 일괄 생성 4명(admin·test·test1·test2) / 메뉴 "메일" 자동 로그인 / 사내 송수신 / Gmail → 사내 수신 / 남의 주소로 발송 553 거부 / 외부에서 110·143·465·587·993·995·4190·3307·8080·8081·8082 닫힘
+- 배포 중 발견 : 앱 이미지를 다시 빌드하지 않으면 큐 폴더가 root 소유라 일괄 생성 실패 → `docker compose up -d --build app` 로 해결, README 에 대처 안내 추가
+- 배포 중 발견 : 가비아 SPF 값 앞에 탭 문자가 들어가 무효 → 다시 입력해 해결
+- 남음 : AWS 25번 발송 제한 해제·PTR 승인 후 외부 발송(Gmail·네이버), mail-tester.com 점수, 20MB 첨부, 사용 중지/재사용 반영, 토큰 재사용·61초 거부 확인. 거절 시 Brevo 중계
