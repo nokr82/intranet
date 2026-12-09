@@ -100,3 +100,15 @@ body {
 .chat-bubble-file { min-width: 220px; }
 .chat-dl { display: inline-block; font-size: .75rem; padding: 1px 8px; }
 .btn-xs { line-height: 1.4; }
+
+/* ---- 직원 디렉터리 ---- */
+.dir-dept .nav-link { border-radius: 0; color: #374151; }
+.dir-dept .nav-link.active { background-color: var(--main-color); color: #fff; }
+.dir-card { cursor: pointer; transition: box-shadow .15s; }
+.dir-card:hover, .dir-card:focus { box-shadow: 0 0 0 2px var(--main-color); outline: none; }
+.dir-avatar { display: inline-block; width: 64px; height: 64px; border-radius: 50%; object-fit: cover; }
+.dir-avatar-lg { width: 120px; height: 120px; }
+.dir-avatar-text { line-height: 64px; background-color: var(--main-color); color: #fff; font-size: 1.6rem; font-weight: 600; text-align: center; }
+.dir-avatar-lg.dir-avatar-text { line-height: 120px; font-size: 3rem; }
+.dir-duty { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: .25rem; }
+.dir-pre { white-space: pre-wrap; word-break: break-all; }

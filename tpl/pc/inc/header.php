@@ -16,6 +16,7 @@ $cPageTitle   = isset($cPageTitle) && is_string($cPageTitle) ? $cPageTitle : '';
 $aMenuList = [
     [ 'chat',     '/chat',      'fa-comments',       '메신저',   false ],
     [ 'calendar', '/calendar',  'fa-calendar-alt',   '캘린더',   false ],
+    [ 'directory', '/directory', 'fa-address-book',  '직원 디렉터리', false ],
     [ 'resource', '/resource',  'fa-door-open',      '자원 예약', false ],
     [ 'task',     '/task',      'fa-tasks',          '업무',     false ],
 ];
@@ -61,7 +62,7 @@ $bBoardOpen   = $cMenu == 'board';
     <?php foreach ((isset($aPageCss) && is_array($aPageCss) ? $aPageCss : []) As $cCss) { ?>
     <link rel="stylesheet" href="<?= C::h($cCss) ?>">
     <?php } ?>
-    <link rel="stylesheet" href="/css/intranet.css?v=5">
+    <link rel="stylesheet" href="/css/intranet.css?v=6">
     <!-- 회사 대표색 (관리자 > 회사 설정) -->
     <style>:root { --main-color: <?= $cMainColor ?>; }</style>
 </head>
