@@ -16,7 +16,7 @@ $cPageTitle   = isset($cPageTitle) && is_string($cPageTitle) ? $cPageTitle : '';
 $aMenuList = [
     [ 'chat',     '/chat',      'fa-comments',       '메신저',   false ],
     [ 'calendar', '/calendar',  'fa-calendar-alt',   '캘린더',   false ],
-    [ 'directory', '/directory', 'fa-address-book',  '직원 디렉터리', false ],
+    [ 'directory', '/directory', 'fa-address-book',  '조직도', false ],
     [ 'resource', '/resource',  'fa-door-open',      '자원 예약', false ],
     [ 'task',     '/task',      'fa-tasks',          '업무',     false ],
 ];

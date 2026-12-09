@@ -37,7 +37,7 @@ Class DirectoryController extends BaseController
         $oDeptModel = new DeptModel();
 
         $this->layout( 'pc/directory/index', [
-            'cPageTitle' => '직원 디렉터리',
+            'cPageTitle' => '조직도',
             'aDeptList'  => $oDeptModel->getList( true ),
             'aMembers'   => $this->oDirectoryModel->getMembers( $nDeptIdx, $sKeyword ),
             'nDeptIdx'   => $nDeptIdx,
