@@ -24,6 +24,7 @@ Class MemberModel extends models
         if ($nIdx > 0) {
             $sQuery = "
                 SELECT  M.`nIdx`, M.`cUserId`, M.`cName`, M.`nDeptIdx`, M.`cPosition`, M.`cPhone`, M.`cEmail`,
+                        M.`cDuty`, M.`cIntro`, M.`cPhoto`,
                         M.`emLevel`, M.`emUse`, M.`emPassChange`, M.`dtLastLogin`, M.`dtDate`,
                         D.`cName` As `cDeptName`
                 FROM    `TBL_MEMBER` M

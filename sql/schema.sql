@@ -38,6 +38,9 @@ CREATE TABLE IF NOT EXISTS `TBL_MEMBER` (
     `cPosition`   VARCHAR(50)  NOT NULL DEFAULT ''         COMMENT '직급',
     `cPhone`      VARCHAR(20)  NOT NULL DEFAULT ''         COMMENT '연락처',
     `cEmail`      VARCHAR(100) NOT NULL DEFAULT ''         COMMENT '이메일',
+    `cDuty`       VARCHAR(200) NOT NULL DEFAULT ''         COMMENT '담당 업무',
+    `cIntro`      VARCHAR(200) NOT NULL DEFAULT ''         COMMENT '한 줄 소개',
+    `cPhoto`      VARCHAR(100) NOT NULL DEFAULT ''         COMMENT '프로필 사진 파일명 (files/profile)',
     `emLevel`     ENUM('ADMIN','USER') NOT NULL DEFAULT 'USER' COMMENT '권한',
     `emUse`       ENUM('Y','N') NOT NULL DEFAULT 'Y'       COMMENT '사용 여부 (N : 로그인 불가)',
     `emPassChange` ENUM('Y','N') NOT NULL DEFAULT 'Y'      COMMENT '비밀번호 변경 필요 (임시 비밀번호)',
@@ -363,3 +366,23 @@ INSERT INTO `TBL_BOARD` (`cName`, `cDesc`, `nDeptIdx`, `emWriteLevel`, `emCommen
 SELECT '공지사항', '회사 공지', 0, 'ADMIN', 'N', 1, NOW() FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `TBL_BOARD`);
 INSERT INTO `TBL_BOARD` (`cName`, `cDesc`, `nDeptIdx`, `emWriteLevel`, `emComment`, `nSort`, `dtDate`)
 SELECT '자유게시판', '', 0, 'ALL', 'Y', 2, NOW() FROM DUAL WHERE (SELECT COUNT(1) FROM `TBL_BOARD`) = 1;
+
+-- =====================================================================
+-- 기존 DB 보강 (칸이 없을 때만 추가)
+--   예전 버전으로 설치한 DB 에 이 파일을 다시 실행하면 새 칸만 생김
+--   MySQL 5.7 에는 ADD COLUMN IF NOT EXISTS 가 없어서 information_schema 로 확인 후 실행
+-- =====================================================================
+
+-- 직원 디렉터리 : 담당 업무 · 한 줄 소개 · 프로필 사진
+SET @nCnt := (SELECT COUNT(1) FROM information_schema.COLUMNS
+              WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'TBL_MEMBER' AND COLUMN_NAME = 'cDuty');
+SET @cSql := IF(@nCnt = 0, 'ALTER TABLE `TBL_MEMBER` ADD COLUMN `cDuty` VARCHAR(200) NOT NULL DEFAULT '''' COMMENT ''담당 업무'' AFTER `cEmail`', 'SELECT 1');
+PREPARE stAddCol FROM @cSql; EXECUTE stAddCol; DEALLOCATE PREPARE stAddCol;
+SET @nCnt := (SELECT COUNT(1) FROM information_schema.COLUMNS
+              WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'TBL_MEMBER' AND COLUMN_NAME = 'cIntro');
+SET @cSql := IF(@nCnt = 0, 'ALTER TABLE `TBL_MEMBER` ADD COLUMN `cIntro` VARCHAR(200) NOT NULL DEFAULT '''' COMMENT ''한 줄 소개'' AFTER `cDuty`', 'SELECT 1');
+PREPARE stAddCol FROM @cSql; EXECUTE stAddCol; DEALLOCATE PREPARE stAddCol;
+SET @nCnt := (SELECT COUNT(1) FROM information_schema.COLUMNS
+              WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'TBL_MEMBER' AND COLUMN_NAME = 'cPhoto');
+SET @cSql := IF(@nCnt = 0, 'ALTER TABLE `TBL_MEMBER` ADD COLUMN `cPhoto` VARCHAR(100) NOT NULL DEFAULT '''' COMMENT ''프로필 사진 파일명 (files/profile)'' AFTER `cIntro`', 'SELECT 1');
+PREPARE stAddCol FROM @cSql; EXECUTE stAddCol; DEALLOCATE PREPARE stAddCol;
