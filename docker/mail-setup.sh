@@ -14,25 +14,40 @@
 # 필요 : docker, openssl, root 권한 (data/config/mail.php 소유자 변경, 스왑, 메일서버 설정 파일)
 # 환경변수로 바꿀 수 있는 값 : MAIL_DOMAIN(devhong.shop) MAIL_HOST(mail.MAIL_DOMAIN) MAIL_IP(54.116.246.201)
 #                              MAIL_ADMIN(hong) INTRANET_HOST(intranet.MAIL_DOMAIN)
+#   MAIL_DOMAIN · MAIL_HOST 는 우선순위 : 실행 때 준 환경변수 > .env 값 > 기본값
+#   다른 도메인으로 설치 : MAIL_DOMAIN=example.com MAIL_IP=1.2.3.4 MAIL_ADMIN=아이디 sudo -E sh docker/mail-setup.sh
 # =====================================================================
 set -e
 cd "$(dirname "$0")/.."
 
+ENV_FILE=.env
+say()  { echo "[mail-setup] $*"; }
+die()  { echo "[mail-setup] 오류 : $*" >&2; exit 1; }
+
+# .env 에서 값 읽기 (KEY=값 한 줄, 따옴표 없는 형식). 파일이 없으면 빈 값
+env_get() { [ -f "$ENV_FILE" ] && sed -n "s/^$1=//p" "$ENV_FILE" | tail -n 1 || true; }
+
+MAIL_DOMAIN="${MAIL_DOMAIN:-$(env_get MAIL_DOMAIN)}"
 MAIL_DOMAIN="${MAIL_DOMAIN:-devhong.shop}"
+MAIL_HOST="${MAIL_HOST:-$(env_get MAIL_HOST)}"
 MAIL_HOST="${MAIL_HOST:-mail.$MAIL_DOMAIN}"
 MAIL_IP="${MAIL_IP:-54.116.246.201}"
 MAIL_ADMIN="${MAIL_ADMIN:-hong}"
 INTRANET_HOST="${INTRANET_HOST:-intranet.$MAIL_DOMAIN}"
 MASTER_USER=rcmaster
-ENV_FILE=.env
 MAIL_KEY_FILE=data/config/mail.php
 ROUNDCUBE_IP=172.30.0.10
 
-say()  { echo "[mail-setup] $*"; }
-die()  { echo "[mail-setup] 오류 : $*" >&2; exit 1; }
-
-# .env 에서 값 읽기 (KEY=값 한 줄, 따옴표 없는 형식)
-env_get() { [ -f "$ENV_FILE" ] && sed -n "s/^$1=//p" "$ENV_FILE" | tail -n 1; }
+# 도메인·호스트 이름 형식 확인 (설정 파일·명령에 그대로 들어감)
+printf '%s' "$MAIL_DOMAIN" | grep -Eqx '[a-z0-9-]+(\.[a-z0-9-]+)+' || die "MAIL_DOMAIN 형식이 이상합니다 : $MAIL_DOMAIN (소문자 도메인)"
+printf '%s' "$MAIL_HOST"   | grep -Eqx '[a-z0-9-]+(\.[a-z0-9-]+)+' || die "MAIL_HOST 형식이 이상합니다 : $MAIL_HOST (소문자 도메인)"
+# .env 에 이미 다른 도메인이 있으면 중단 (계정·DKIM·인증서가 엇갈리는 것 방지)
+for cName in MAIL_DOMAIN MAIL_HOST; do
+    cOld="$(env_get "$cName")"
+    eval "cNew=\$$cName"
+    [ -z "$cOld" ] || [ "$cOld" = "$cNew" ] || die ".env 의 $cName($cOld) 과 지금 값($cNew)이 다릅니다. .env 를 고치거나 같은 값으로 실행하세요"
+done
+unset cName cOld cNew
 
 # .env 에 KEY 가 없을 때만 추가 (값은 화면에 출력하지 않음)
 env_add() {
@@ -104,6 +119,7 @@ unset cKey cEnvKey cFileKey
 # 2) .env 메일 설정 (없을 때만 추가 → 다시 실행해도 비밀번호가 바뀌지 않음)
 # ---------------------------------------------------------------------
 env_add MAIL_DOMAIN "$MAIL_DOMAIN"
+env_add MAIL_HOST "$MAIL_HOST"
 env_add INTRANET_URL "https://$INTRANET_HOST"
 env_add MAIL_SMTP_MODE master
 env_add MAIL_MASTER_USER "$MASTER_USER"

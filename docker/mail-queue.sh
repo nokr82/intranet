@@ -10,6 +10,10 @@ QUEUE_DIR="${QUEUE_DIR:-./data/mail/queue}"
 FAILED_DIR="${FAILED_DIR:-./data/mail/queue-failed}"
 LOCK_FILE="${LOCK_FILE:-./data/mail/queue.lock}"
 ACCOUNTS_FILE="${ACCOUNTS_FILE:-./data/mail/config/postfix-accounts.cf}"
+# 메일 도메인 : 환경변수 > 프로젝트 .env 의 MAIL_DOMAIN (cron 은 프로젝트 루트에서 실행) > 기본값
+if [ -z "${MAIL_DOMAIN:-}" ] && [ -f ./.env ]; then
+    MAIL_DOMAIN="$(sed -n 's/^MAIL_DOMAIN=//p' ./.env | tail -n 1 | tr -d '\r')"
+fi
 MAIL_DOMAIN="${MAIL_DOMAIN:-devhong.shop}"
 DMS="${DMS:-docker exec mailserver setup}"
 MAX_PER_RUN="${MAX_PER_RUN:-200}"

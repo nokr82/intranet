@@ -91,12 +91,16 @@ services:
     profiles: ["mail"]
     # docker/mail-queue.sh 가 "docker exec mailserver setup ..." 으로 부르므로 이름 고정
     container_name: mailserver
-    hostname: mail.devhong.shop
+    # 메일서버 이름 = 인증서 폴더 이름 (/etc/letsencrypt/live/메일서버이름/). .env 의 MAIL_HOST (mail-setup.sh 가 추가)
+    hostname: ${MAIL_HOST:-mail.devhong.shop}
     restart: unless-stopped
     stop_grace_period: 1m
     mem_limit: 700m
     env_file: docker/mailserver/mailserver.env
     environment:
+      # 메일 도메인 : user-patches.sh 가 발송 한도(ratelimit.conf)의 도메인 자리에 넣음
+      MAIL_DOMAIN: ${MAIL_DOMAIN:-devhong.shop}
+      POSTMASTER_ADDRESS: postmaster@${MAIL_DOMAIN:-devhong.shop}
       # master(기본) | internal : Roundcube 발송 방식 (README "발송 방식"). internal 이면 user-patches.sh 가 Roundcube IP 만 무인증 발송 허용
       MAIL_SMTP_MODE: ${MAIL_SMTP_MODE:-master}
       # AWS 가 25번 발송 제한을 안 풀어줄 때만 .env 에 채움 (Brevo 중계, README 참고). 비어 있으면 직접 발송
@@ -116,11 +120,12 @@ services:
       - ./data/mail/mail-logs:/var/log/mail
       # 메일서버 설정 (계정·마스터 계정·별칭·쿼터·DKIM 키) : 웹(app)에는 연결하지 않음
       - ./data/mail/config:/tmp/docker-mailserver
-      # 서버 certbot 이 받은 mail.devhong.shop 인증서 (live → archive 심볼릭 링크 때문에 폴더 전체를 연결)
+      # 서버 certbot 이 받은 메일서버(MAIL_HOST) 인증서 (live → archive 심볼릭 링크 때문에 폴더 전체를 연결)
       - /etc/letsencrypt:/etc/letsencrypt:ro
       # 저장소에 있는 설정 파일 (읽기 전용)
       - ./docker/mailserver/user-patches.sh:/tmp/docker-mailserver/user-patches.sh:ro
-      - ./docker/mailserver/rspamd/override.d/ratelimit.conf:/tmp/docker-mailserver/rspamd/override.d/ratelimit.conf:ro
+      # 발송 한도 틀 : 도메인 자리(__MAIL_DOMAIN__)를 user-patches.sh 가 채워 /etc/rspamd/override.d/ratelimit.conf 로 만듦
+      - ./docker/mailserver/rspamd/override.d/ratelimit.conf:/tmp/intranet/rspamd-ratelimit.conf:ro
     networks:
       - mailnet
 
@@ -136,7 +141,7 @@ services:
       mailserver:
         condition: service_started
     ports:
-      # 서버 안에서만 열림 → 서버 nginx 가 https://mail.devhong.shop 으로 넘겨줌
+      # 서버 안에서만 열림 → 서버 nginx 가 https://메일서버이름(MAIL_HOST) 으로 넘겨줌
       - "127.0.0.1:8081:80"
     environment:
       # Roundcube 자체 DB : 기존 MariaDB 안의 roundcube DB (mail-setup.sh 가 DB·계정 생성)
@@ -157,6 +162,8 @@ services:
       # intranet_sso 플러그인 (intranet.php 가 getenv 로 읽음). 마스터 비밀번호는 여기(.env)에만 있음
       MAIL_SSO_KEY: ${MAIL_SSO_KEY:-}
       MAIL_DOMAIN: ${MAIL_DOMAIN:-devhong.shop}
+      # 메일서버 인증서 이름 검사(peer_name)에 씀
+      MAIL_HOST: ${MAIL_HOST:-mail.devhong.shop}
       MAIL_MASTER_USER: ${MAIL_MASTER_USER:-}
       MAIL_MASTER_PASSWORD: ${MAIL_MASTER_PASSWORD:-}
       MAIL_SMTP_MODE: ${MAIL_SMTP_MODE:-master}

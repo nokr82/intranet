@@ -123,7 +123,10 @@ docker compose --profile mail up -d --build
 ```
 
 - 관리자 아이디 : `mail-setup.sh` 는 기본으로 `MAIL_ADMIN=hong` → `hong@devhong.shop` 계정을 만들고 `postmaster@`·`abuse@` 를 여기로 보냄. 다른 아이디로 하려면 `MAIL_ADMIN=아이디 sudo -E sh docker/mail-setup.sh` (이 아이디는 **인트라넷에 이미 있는 회원 아이디**여야 함 — 그래야 그 직원이 메뉴 "메일" 로 postmaster·abuse 메일을 받아 봄)
+- **다른 도메인으로 설치** : 이 문서의 `devhong.shop`·`54.116.246.201` 을 실제 값으로 바꿔 읽고, 처음 한 번 `MAIL_DOMAIN=example.com MAIL_IP=1.2.3.4 MAIL_ADMIN=아이디 sudo -E sh docker/mail-setup.sh` 로 실행. 메일서버 이름은 기본 `mail.도메인` (다르면 `MAIL_HOST=` 도 함께). 이 값들이 `.env` 에 저장되고 compose·Roundcube·발송 한도·cron 스크립트가 모두 `.env` 에서 읽으므로 저장소 파일은 고칠 필요 없음. 나중에 도메인을 바꾸면 `.env` 의 `MAIL_DOMAIN`·`MAIL_HOST` 를 고친 뒤 `docker compose --profile mail up -d --force-recreate mailserver roundcube`
 - 이 기능이 들어간 버전으로 처음 `git pull` 한 뒤 첫 `up` 에서는 설정이 바뀐 컨테이너가 잠깐 다시 만들어짐 (몇 초 끊김). 메일용 내부망 `172.30.0.0/24` 가 서버의 다른 망과 겹치지 않는지 먼저 확인 : `docker network ls` (+ `docker network inspect 망이름` 의 Subnet), `ip route`
+
+(위 "다른 도메인으로 설치" 를 쓰면 아래 `hong@devhong.shop` 등은 그 값으로 바뀜)
 
 `mail-setup.sh` 가 하는 일 :
 - 자동 로그인 키 `data/config/mail.php` 생성 + 같은 값을 `.env` 의 `MAIL_SSO_KEY` 로
@@ -165,7 +168,7 @@ Roundcube 가 메일서버로 보낼 때의 인증 방식. 서버 시험 결과(
 
 발송 한도(Rspamd, `docker/mailserver/rspamd/override.d/ratelimit.conf`) : `master` 는 로그인 사용자당 1시간 200통(`user`).
 `internal` 은 SMTP 로그인이 없어 `user` 한도가 적용되지 않으므로, 봉투 발신자가 `@devhong.shop` 인 메일을 **발신 주소당 1시간 200통**(`own_domain_sender`)으로 따로 제한합니다
-(플러그인이 봉투 발신자 = 로그인 주소로 강제하므로 사실상 직원 1명당 200통). 도메인을 바꾸면 이 파일의 `devhong.shop` 도 바꿀 것.
+(플러그인이 봉투 발신자 = 로그인 주소로 강제하므로 사실상 직원 1명당 200통). 이 파일은 틀이고, 도메인 자리(`__MAIL_DOMAIN__`)는 컨테이너가 시작될 때 `user-patches.sh` 가 `.env` 의 `MAIL_DOMAIN` 으로 채움.
 
 바꾸는 법 : `.env` 의 `MAIL_SMTP_MODE` 수정 후 두 컨테이너를 다시 만들기 (설정 파일이 처음 상태에서 다시 적용되도록)
 
