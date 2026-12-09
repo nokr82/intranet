@@ -10,6 +10,8 @@ use App\board\BoardModel;
 use App\resource\ResourceModel;
 use App\mail\MailAddress;
 use App\mail\MailQueue;
+use App\directory\ProfilePolicy;
+use App\directory\ProfilePhoto;
 
 /**
  * 관리자
@@ -207,7 +209,7 @@ Class AdminController extends BaseController
 
         // 입력값 정리 (배열로 넘어오는 등 이상한 값은 빈 문자열)
         $aIn = [];
-        foreach ([ 'cUserId', 'cName', 'cPosition', 'cPhone', 'cEmail', 'emLevel', 'emUse' ] As $cKey) {
+        foreach ([ 'cUserId', 'cName', 'cPosition', 'cPhone', 'cEmail', 'cDuty', 'cIntro', 'emLevel', 'emUse' ] As $cKey) {
             $vVal = CommonClass::getRequest($cKey);
             $aIn[$cKey] = is_string($vVal) ? trim($vVal) : '';
         }
@@ -229,6 +231,11 @@ Class AdminController extends BaseController
         if ($aIn['cEmail'] != '' && (strlen($aIn['cEmail']) > 100 || !filter_var($aIn['cEmail'], FILTER_VALIDATE_EMAIL))) {
             CommonClass::alertMove('이메일 형식이 올바르지 않습니다.');
         }
+        // 담당 업무·한 줄 소개 길이 (연락처 규칙도 같이 확인 : 내 정보와 같은 검증)
+        $cProfileMsg = ProfilePolicy::checkProfile( $aIn['cPhone'], $aIn['cDuty'], $aIn['cIntro'] );
+        if ($cProfileMsg != '') {
+            CommonClass::alertMove( $cProfileMsg );
+        }
         if (!in_array($aIn['emLevel'], [ 'ADMIN', 'USER' ], true) || !in_array($aIn['emUse'], [ 'Y', 'N' ], true)) {
             CommonClass::alertMove('권한 또는 사용 여부 값이 올바르지 않습니다.');
         }
@@ -239,6 +246,8 @@ Class AdminController extends BaseController
             'cPosition' => $aIn['cPosition'],
             'cPhone'    => $aIn['cPhone'],
             'cEmail'    => $aIn['cEmail'],
+            'cDuty'     => $aIn['cDuty'],
+            'cIntro'    => $aIn['cIntro'],
             'emLevel'   => $aIn['emLevel'],
             'emUse'     => $aIn['emUse'],
         ];
@@ -263,8 +272,17 @@ Class AdminController extends BaseController
                 CommonClass::alertMove('마지막 관리자입니다. 다른 관리자를 먼저 지정해 주세요.');
             }
 
+            // 프로필 사진 삭제 (부적절한 사진 내리기 : 사진 올리기는 본인만)
+            $bPhotoDel = CommonClass::getRequest('emPhotoDel') === 'Y' && $aTarget['cPhoto'] != '';
+            if ($bPhotoDel) {
+                $aParam['cPhoto'] = '';
+            }
+
             if (!$this->oMemberModel->updateMember( $nIdx, $aParam )) {
                 CommonClass::alertMove('저장에 실패했습니다.');
+            }
+            if ($bPhotoDel) {
+                ProfilePhoto::delete( (string)$aTarget['cPhoto'] );
             }
 
             // 사용 여부가 바뀌면 메일 계정 요청 (메일 꺼짐이면 아무것도 하지 않음)

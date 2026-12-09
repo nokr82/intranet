@@ -4,6 +4,8 @@
  * 사용 변수 : $aTarget (수정 대상, 등록이면 빈 배열), $aDeptList (사용 중 부서), $member (로그인한 관리자)
  */
 use App\func\CommonClass As C;
+use App\directory\ProfilePolicy;
+use App\directory\ProfilePhoto;
 
 $bEdit   = is_array($aTarget) && COUNT($aTarget) > 0;
 $bIsSelf = $bEdit && $aTarget['nIdx'] == $member['nIdx'];
@@ -11,8 +13,9 @@ $bIsSelf = $bEdit && $aTarget['nIdx'] == $member['nIdx'];
 // 등록 화면 기본값
 $aVal = $bEdit ? $aTarget : [
     'nIdx' => 0, 'cUserId' => '', 'cName' => '', 'nDeptIdx' => 0, 'cPosition' => '',
-    'cPhone' => '', 'cEmail' => '', 'emLevel' => 'USER', 'emUse' => 'Y',
+    'cPhone' => '', 'cEmail' => '', 'cDuty' => '', 'cIntro' => '', 'cPhoto' => '', 'emLevel' => 'USER', 'emUse' => 'Y',
 ];
+$cPhotoUrl = $bEdit ? ProfilePhoto::url( $aVal ) : '';
 ?>
 <div class="row">
     <div class="col-lg-8">
@@ -66,6 +69,31 @@ $aVal = $bEdit ? $aTarget : [
                             <input type="email" id="cEmail" name="cEmail" class="form-control" maxlength="100" value="<?= C::h($aVal['cEmail']) ?>">
                         </div>
                     </div>
+
+                    <div class="form-row">
+                        <div class="form-group col-md-6">
+                            <label for="cDuty">담당 업무</label>
+                            <input type="text" id="cDuty" name="cDuty" class="form-control" maxlength="<?= ProfilePolicy::MAX_TEXT ?>" value="<?= C::h($aVal['cDuty']) ?>">
+                        </div>
+                        <div class="form-group col-md-6">
+                            <label for="cIntro">한 줄 소개</label>
+                            <input type="text" id="cIntro" name="cIntro" class="form-control" maxlength="<?= ProfilePolicy::MAX_TEXT ?>" value="<?= C::h($aVal['cIntro']) ?>">
+                        </div>
+                    </div>
+
+                    <?php if ($cPhotoUrl != '') { ?>
+                    <!-- 프로필 사진 : 올리기는 본인만 (내 정보), 관리자는 삭제만 -->
+                    <div class="form-group d-flex align-items-center">
+                        <img src="<?= C::h($cPhotoUrl) ?>" alt="" class="dir-avatar mr-3">
+                        <div>
+                            <div class="custom-control custom-checkbox">
+                                <input type="checkbox" class="custom-control-input" id="emPhotoDel" name="emPhotoDel" value="Y">
+                                <label class="custom-control-label" for="emPhotoDel">프로필 사진 삭제</label>
+                            </div>
+                            <small class="text-muted">사진은 본인이 내 정보에서 올립니다.</small>
+                        </div>
+                    </div>
+                    <?php } ?>
 
                     <div class="form-row">
                         <div class="form-group col-md-6">
