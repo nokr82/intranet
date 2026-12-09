@@ -1,6 +1,6 @@
 # 인트라넷
 
-게시판 · 메신저 · 캘린더 사내 인트라넷. 꿀파일(ggulfile)과 같은 구조 (PHP 7.4+, 프레임워크 없음).
+게시판 · 메신저 · 캘린더 · 직원 디렉터리 사내 인트라넷. 꿀파일(ggulfile)과 같은 구조 (PHP 7.4+, 프레임워크 없음).
 
 ## Docker 로 설치 (권장)
 
@@ -26,6 +26,12 @@ docker compose logs app       # "설치 토큰" 확인
 - 업무 기능 추가 이전에 설치한 서버 : sql/schema.sql 의 "업무" 구획(TBL_PROJECT ~ TBL_TASK_FILE) CREATE 문만 DB 에서 한 번 실행 (순서 주의 : 테이블을 먼저 만든 뒤 `git pull` 할 것 — 먼저 pull 하면 헤더 배지가 /task/myCount 를 호출하며 DB 오류 로그가 쌓임)
 - 자원 예약 추가 이전에 설치한 서버 : sql/schema.sql 의 "자원 예약" 구획(TBL_RESOURCE, TBL_RESOURCE_BOOKING) CREATE 문 2개를 DB 에서 한 번 실행 (테이블을 먼저 만든 뒤 `git pull` 할 것)
 - 게시판 투표 추가 이전에 설치한 서버 : sql/schema.sql 의 TBL_BOARD_POLL, TBL_BOARD_POLL_ITEM, TBL_BOARD_POLL_VOTE CREATE 문 3개를 DB 에서 한 번 실행 (실행 전에는 투표 칸만 숨겨지고 게시판은 그대로 동작)
+- 직원 디렉터리 추가 이전에 설치한 서버 : 회원 테이블에 칸(담당 업무·소개·프로필 사진)이 추가됨. **반드시 DB 를 먼저 고친 뒤 `git pull`** (먼저 pull 하면 회원 조회가 실패해 모두 로그아웃됨). 새 schema.sql 전체를 다시 실행하면 없는 칸만 추가됨 (여러 번 실행해도 안전)
+  ```bash
+  git fetch && git show origin/main:sql/schema.sql | docker compose exec -T db mariadb -uroot -p'DB_ROOT_비밀번호' intranet
+  git pull
+  ```
+- 프로필 사진은 `files/profile/` (Docker 는 `data/files/profile/`) 에 저장되고 로그인한 사람에게만 보임
 - 보존 데이터는 전부 `data/` 아래 (DB, 설정, 첨부, 업로드)
 - HTTPS 는 앞단에 nginx·Caddy 등 리버스 프록시를 두고 8080 으로 넘기는 방식 권장
 - 배포 zip 만들기 : `sh docker/make-package.sh` → `dist/`
@@ -215,7 +221,7 @@ config/                             설치별 설정 db.php · secret.php · ins
 docker/                             Dockerfile · nginx · php.ini · 시작 스크립트 · 패키지 스크립트
 tpl/pc/...                          화면 (inc/header, inc/bottom 공통)
 public/                             웹 루트 (index.php, css, js, plugins, upload)
-files/                              첨부파일 저장 (웹 루트 밖)
+files/                              첨부파일·프로필 사진 저장 (웹 루트 밖)
 sql/schema.sql                      전체 테이블 + 초기 데이터 (이 파일 하나)
 ```
 
