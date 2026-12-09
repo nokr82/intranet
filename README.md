@@ -150,6 +150,7 @@ sudo crontab -e
 
 1. 관리자 > 설정 : 메일 사용 **Y**, 메일 도메인 `devhong.shop`, 웹메일 주소 `https://mail.devhong.shop` → 저장
 2. "메일 계정 일괄 생성" → 1분 안에 기존 직원 메일함 생성 (메일 주소로 못 쓰는 아이디는 목록으로 표시되고 건너뜀)
+   - "큐 쓰기에 실패한 요청이 N건" 이 나오면 앱 이미지가 메일 기능 이전 것이라 큐 폴더가 root 소유인 경우 → `docker compose up -d --build app` 후 다시 시도 (확인 : `docker compose exec app ls -ld /var/www/intranet/mailqueue` 가 www-data)
 3. 이후 직원 등록·사용 중지는 자동 반영 (사용 중지해도 메일함은 보존, 다시 사용하면 예전 메일 그대로)
 4. 메뉴 "메일" → 새 탭에서 웹메일이 열리는지 확인
 
