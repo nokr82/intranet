@@ -59,9 +59,7 @@ Class MemberController extends BaseController
             CommonClass::alertMove( $aLogin['msg'] );
         }
 
-        // 로그인 쿠키 : 암호화("회원번호|만료시각")
-        $nExpire = time() + CommonClass::getConfig('site')['nLoginExpire'];
-        CommonClass::__setCookie( 'nUserNo', CommonClass::opensslEncrypt2( $aLogin['nUserNo'].'|'.$nExpire ), $nExpire );
+        $this->setLoginCookie( $aLogin['nUserNo'], $this->oMemberModel->getPassHash( $aLogin['nUserNo'] ) );
 
         CommonClass::moveUrl( $this->getSafeRet() );
     }
@@ -85,7 +83,8 @@ Class MemberController extends BaseController
     {
         $cRet = CommonClass::getRequest('ret');
 
-        if (!is_string($cRet) || $cRet == '' || $cRet[0] != '/' || strpos($cRet, '//') === 0 || strpos($cRet, '\\') !== false) {
+        if (!is_string($cRet) || $cRet == '' || $cRet[0] != '/' || strpos($cRet, '//') === 0 || strpos($cRet, '\\') !== false
+            || preg_match('/[\x00-\x1F\x7F]/', $cRet)) {    // 탭·줄바꿈은 브라우저가 지워 "//외부주소" 가 됨
             return '/';
         }
 

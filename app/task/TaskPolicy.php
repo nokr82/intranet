@@ -11,6 +11,7 @@ namespace App\task;
  *   전사 프로젝트 : 전 직원 열람·상태 변경
  *   부서 프로젝트 : 해당 부서원 + 관리자
  *   수정 : 작성자 · 담당자 · 관리자 / 삭제 : 작성자 · 관리자
+ *   종료된 프로젝트 : 내용 수정·첨부 올리기·삭제 불가 (상태 변경은 "내 할 일" 정리를 위해 허용)
  * 요약 : 나만 보기와 삭제된 것을 뺀 모든 업무는 전 직원에게 건수로 공개
  */
 Class TaskPolicy
@@ -39,6 +40,14 @@ Class TaskPolicy
             'nDeptIdx' => $aTask['nProjectDeptIdx'] ?? null,
             'emDel'    => $aTask['emProjectDel'] ?? null,
         ];
+    }
+
+    /**
+     * 종료된 프로젝트의 업무인지
+     */
+    private static function isClosed( Array $aTask ) : bool
+    {
+        return self::projectOf( $aTask ) !== null && ( $aTask['emProjectClose'] ?? 'N' ) == 'Y';
     }
 
     /**
@@ -158,7 +167,7 @@ Class TaskPolicy
      */
     public static function canEdit( Array $aTask, Array $aMember ) : bool
     {
-        return self::canView( $aTask, $aMember ) && self::isOwnerOrAssignee( $aTask, $aMember );
+        return !self::isClosed( $aTask ) && self::canView( $aTask, $aMember ) && self::isOwnerOrAssignee( $aTask, $aMember );
     }
 
     /**
@@ -183,7 +192,7 @@ Class TaskPolicy
      */
     public static function canAttach( Array $aTask, Array $aMember ) : bool
     {
-        return self::canEdit( $aTask, $aMember ) || self::canMove( $aTask, $aMember );
+        return !self::isClosed( $aTask ) && ( self::canEdit( $aTask, $aMember ) || self::canMove( $aTask, $aMember ) );
     }
 
     /**
@@ -202,7 +211,7 @@ Class TaskPolicy
     {
         $nMemIdx = intval( $aMember['nIdx'] ?? -1 );
 
-        return self::canView( $aTask, $aMember )
+        return !self::isClosed( $aTask ) && self::canView( $aTask, $aMember )
             && ( self::isAdmin( $aMember )
                 || intval( $aFile['nMemberIdx'] ?? 0 ) == $nMemIdx
                 || intval( $aTask['nMemberIdx'] ?? 0 ) == $nMemIdx );

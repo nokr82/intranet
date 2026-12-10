@@ -43,6 +43,7 @@ Class TaskModel extends models
                       COALESCE( P.`emScope`, '' )    AS `emProjectScope`,
                       COALESCE( P.`nDeptIdx`, 0 )    AS `nProjectDeptIdx`,
                       COALESCE( P.`emDel`, 'N' )     AS `emProjectDel`,
+                      COALESCE( P.`emClose`, 'N' )   AS `emProjectClose`,
                       ( SELECT COUNT(*) FROM `TBL_TASK_FILE` F WHERE F.`nTaskIdx` = T.`nIdx` ) AS `nFileCnt`
             FROM      `TBL_TASK` T
             LEFT JOIN `TBL_MEMBER` A  ON A.`nIdx`  = T.`nAssignIdx`

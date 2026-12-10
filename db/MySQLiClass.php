@@ -288,7 +288,9 @@ Class MySQLiClass
                 return false;
             }
 
-            if($this->injection($sQuery)){ return false; }
+            // 의심 패턴은 로그만 남기고 실행 : 쿼리 전체를 검사하므로 막으면 평범한 글도 저장이 안 됨
+            // (SQL 인젝션 방어는 escapeString() / intval() 이 담당)
+            $this->injection($sQuery);
 
             $this->_lastQuery = $sQuery;
 

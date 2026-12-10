@@ -210,8 +210,11 @@ Class BoardController extends BaseController
         }
 
         // 글자도 이미지도 없는 내용은 빈 글로 봄
-        if (trim( strip_tags( $cContent, '<img>' ) ) === '' || strlen($cContent) > 5 * 1024 * 1024) {
+        if (trim( strip_tags( $cContent, '<img>' ) ) === '') {
             CommonClass::alertMove('내용을 입력해 주세요.');
+        }
+        if (strlen($cContent) > 5 * 1024 * 1024) {
+            CommonClass::alertMove('내용이 너무 깁니다. (5MB 이하) 붙여 넣은 이미지는 사진 버튼으로 올려 주세요.');
         }
 
         // 상단 고정은 관리자만
@@ -226,8 +229,11 @@ Class BoardController extends BaseController
         $aDelFile = CommonClass::getRequest('aFileDel');
         $aDelFile = is_array($aDelFile) ? array_map( 'intval', $aDelFile ) : [];
 
-        $nNowFileCnt = $nIdx > 0 ? COUNT( $this->oPostModel->getFiles( $nIdx ) ) : 0;
-        if ($nNowFileCnt - COUNT($aDelFile) + COUNT($aUpload) > $aConf['nFileMaxCnt']) {
+        // 삭제 번호는 이 글의 첨부만 인정 (남의 번호·중복으로 개수 제한을 넘지 못하게)
+        $aNowFile = $nIdx > 0 ? array_map( 'intval', array_column( $this->oPostModel->getFiles( $nIdx ), 'nIdx' ) ) : [];
+        $aDelFile = array_values( array_intersect( $aNowFile, $aDelFile ) );
+
+        if (COUNT($aNowFile) - COUNT($aDelFile) + COUNT($aUpload) > $aConf['nFileMaxCnt']) {
             CommonClass::alertMove( '첨부는 글 1개당 '.$aConf['nFileMaxCnt'].'개까지 올릴 수 있습니다.' );
         }
 
@@ -236,12 +242,16 @@ Class BoardController extends BaseController
 
         // ---- 저장 ----
         if ($nIdx > 0) {
-            $this->oPostModel->updatePost( $nIdx, [
+            $bSaved = $this->oPostModel->updatePost( $nIdx, [
                 'cTitle'    => $cTitle,
                 'txContent' => $cContent,
                 'emNotice'  => $emNotice,
                 'dtUpdate'  => date('Y-m-d H:i:s'),
             ] );
+
+            if (!$bSaved) {
+                CommonClass::alertMove('저장에 실패했습니다.');
+            }
             $nPostIdx = $nIdx;
 
             // 체크한 첨부 삭제
@@ -415,7 +425,9 @@ Class BoardController extends BaseController
         }
 
         // 댓글은 일반 텍스트로 저장 → 출력할 때 h() + nl2br
-        $this->oCommentModel->insertComment( intval($aPost['nIdx']), intval($this->aMember['nIdx']), $cContent );
+        if (!$this->oCommentModel->insertComment( intval($aPost['nIdx']), intval($this->aMember['nIdx']), $cContent )) {
+            CommonClass::alertMove('댓글 저장에 실패했습니다.');
+        }
 
         CommonClass::moveUrl( '/board/view?nIdx='.intval($aPost['nIdx']).'#comments' );
     }

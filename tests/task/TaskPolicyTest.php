@@ -105,5 +105,14 @@ check('PJ 업무 관리자 삭제', TaskPolicy::canDelete($aDeptTask, $aAdmin));
 check('첨부삭제-업무작성자', TaskPolicy::canDeleteFile($aDeptTask, ['nMemberIdx' => 3], $aLee));
 check('댓글삭제-작성자', TaskPolicy::canDeleteComment($aCompTask, ['nMemberIdx' => 3], $aPark));
 
+// 종료된 프로젝트 : 상태 변경만 허용 (내 할 일에서 완료 처리), 내용·첨부는 잠금
+$aClosedTask = array_merge( $aCompTask, [ 'emProjectClose' => 'Y' ] );
+check('종료PJ-열람 가능',          TaskPolicy::canView($aClosedTask, $aKim));
+check('종료PJ-상태 변경 가능',     TaskPolicy::canMove($aClosedTask, $aKim));
+check('종료PJ-내용 수정 불가',     !TaskPolicy::canEdit($aClosedTask, $aKim));
+check('종료PJ-관리자도 수정 불가', !TaskPolicy::canEdit($aClosedTask, $aAdmin));
+check('종료PJ-첨부 올리기 불가',   !TaskPolicy::canAttach($aClosedTask, $aKim));
+check('종료PJ-첨부 삭제 불가',     !TaskPolicy::canDeleteFile($aClosedTask, ['nMemberIdx' => 1], $aKim));
+
 echo $nFail > 0 ? "FAIL ({$nFail}/{$nTotal})\n" : "OK ({$nTotal}건)\n";
 exit($nFail > 0 ? 1 : 0);

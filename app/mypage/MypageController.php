@@ -81,6 +81,9 @@ Class MypageController extends BaseController
             CommonClass::alertMove('비밀번호 변경에 실패했습니다.');
         }
 
+        // 비밀번호가 바뀌면 기존 쿠키는 모두 무효 → 지금 이 브라우저만 새로 발급
+        $this->setLoginCookie( $nIdx, $this->oMemberModel->getPassHash( $nIdx ) );
+
         CommonClass::alertMove( '비밀번호가 변경되었습니다.', $aMe['emPassChange'] == 'Y' ? '/' : '/mypage' );
     }
 

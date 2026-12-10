@@ -4,6 +4,7 @@ namespace App;
 use App\TplViewClass;
 use App\func\CommonClass;
 use App\member\MemberModel;
+use App\member\LoginToken;
 use App\admin\SettingModel;
 use App\board\BoardModel;
 
@@ -24,15 +25,16 @@ Class BaseController extends TplViewClass
         $oSettingModel = new SettingModel();
         $this->viewClass->__setShareData( [ 'setting' => $oSettingModel->getSettingAll() ] );
 
-        // 로그인 쿠키 확인 : 쿠키값 = 암호화("회원번호|만료시각")
+        // 로그인 쿠키 확인 : 쿠키값 = 암호화(LoginToken)
         $nUserNo = 0;
+        $aToken  = null;
         $cCookie = CommonClass::__getCookie('nUserNo');
 
         if ($cCookie != '') {
-            $aPart = explode( '|', CommonClass::opensslDecrypt2( $cCookie ) );
+            $aToken = LoginToken::read( CommonClass::opensslDecrypt2( $cCookie ), time() );
 
-            if (COUNT($aPart) == 2 && intval($aPart[1]) > time()) {
-                $nUserNo = intval($aPart[0]);
+            if ($aToken !== null) {
+                $nUserNo = $aToken['nUserNo'];
             }
             else {
                 // 만료·위조 쿠키 정리
@@ -44,8 +46,9 @@ Class BaseController extends TplViewClass
             $oMemberModel = new MemberModel();
             $aMember = $oMemberModel->getMember( $nUserNo );
 
-            // 탈퇴·정지 회원은 즉시 로그아웃
-            if (is_array($aMember) && $aMember['emUse'] == 'Y') {
+            // 탈퇴·정지 회원, 비밀번호가 바뀐 뒤의 옛 쿠키는 즉시 로그아웃
+            if (is_array($aMember) && $aMember['emUse'] == 'Y'
+                && LoginToken::isSamePass( $aToken['cMark'], $oMemberModel->getPassHash( $nUserNo ) )) {
                 $this->viewClass->__setShareData( [ 'nUserNo' => $nUserNo ] );
                 $this->viewClass->__setShareData( [ 'member' => $aMember ] );
 
@@ -74,6 +77,17 @@ Class BaseController extends TplViewClass
         // 현재 메뉴 (sidebar 활성 표시용) : /board/list → board
         $aPath = explode( '/', parse_url( $_SERVER['REQUEST_URI'], PHP_URL_PATH ) );
         $this->viewClass->__setShareData( [ 'cMenu' => isset($aPath[1]) && $aPath[1] != '' ? $aPath[1] : 'index' ] );
+    }
+
+    /**
+     * 로그인 쿠키 발급 (로그인, 본인 비밀번호 변경 후)
+     */
+    protected function setLoginCookie( int $nUserNo, String $cPassHash ) : void
+    {
+        $nExpire = time() + CommonClass::getConfig('site')['nLoginExpire'];
+        $cValue  = CommonClass::opensslEncrypt2( LoginToken::make( $nUserNo, $nExpire, $cPassHash ) );
+
+        CommonClass::__setCookie( 'nUserNo', $cValue, $nExpire );
     }
 
     /**
