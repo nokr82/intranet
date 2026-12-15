@@ -5,61 +5,50 @@
  */
 use App\func\CommonClass As C;
 ?>
+<div class="tk-wrap">
 <?php include __DIR__.'/inc/tabs.php'; ?>
 <?php include __DIR__.'/inc/modal.php'; ?>
 
-<style>
-.kb-col { background:#f4f6f9; border-radius:.25rem; min-height:200px; }
-.kb-col-head { font-weight:600; padding:.5rem .75rem; }
-.kb-list { min-height:120px; padding:0 .5rem .5rem; }
-.kb-card { background:#fff; border:1px solid #dee2e6; border-left:3px solid #adb5bd; border-radius:.25rem; padding:.5rem .6rem; margin-bottom:.5rem; cursor:pointer; }
-.kb-card.kb-overdue { border-left-color:#dc3545; }
-.kb-card.sortable-ghost { opacity:.4; }
-.kb-readonly .kb-card { cursor:pointer; }
-.kb-title { word-break:break-all; }
-</style>
-
-<div class="card card-outline card-main">
-    <div class="card-body">
-        <div class="d-flex align-items-center flex-wrap mb-3">
-            <a href="/task/project" class="btn btn-sm btn-outline-secondary mr-2"><i class="fas fa-arrow-left"></i></a>
-            <h5 class="mb-0 mr-3"><?= C::h( $aProject['cName'] ) ?>
-                <?php if ($bClosed) { ?><span class="badge badge-secondary ml-1">종료됨</span><?php } ?>
-            </h5>
-            <select id="fltAssign" class="form-control form-control-sm mr-2" style="width:auto;">
-                <option value="0">담당자 전체</option>
-                <?php foreach ($aCandidate As $aMem) { ?>
-                <option value="<?= intval( $aMem['nIdx'] ) ?>"><?= C::h( $aMem['cName'] ) ?></option>
-                <?php } ?>
-            </select>
-            <select id="fltPriority" class="form-control form-control-sm mr-2" style="width:auto;">
-                <option value="">우선순위 전체</option>
-                <?php foreach ($aPriorityName As $cKey => $cName) { ?>
-                <option value="<?= C::h( $cKey ) ?>"><?= C::h( $cName ) ?></option>
-                <?php } ?>
-            </select>
-            <?php if ($bEditable) { ?>
-            <button type="button" class="btn btn-sm btn-primary ml-auto" id="btnNewTask">새 업무</button>
+<div class="d-flex align-items-center flex-wrap mb-3 tk-filter" style="gap:.5rem;">
+    <a href="/task/project" class="btn btn-sm btn-light" title="프로젝트 목록"><i class="fas fa-arrow-left"></i></a>
+    <h4 class="mb-0 mr-2 font-weight-bold"><?= C::h( $aProject['cName'] ) ?></h4>
+    <?php if ($bClosed) { ?><span class="tk-chip">종료됨</span><?php } ?>
+    <div class="ml-auto d-flex align-items-center flex-wrap" style="gap:.5rem;">
+        <select id="fltAssign" class="form-control form-control-sm">
+            <option value="0">담당자 전체</option>
+            <?php foreach ($aCandidate As $aMem) { ?>
+            <option value="<?= intval( $aMem['nIdx'] ) ?>"><?= C::h( $aMem['cName'] ) ?></option>
             <?php } ?>
-        </div>
-        <?php if ($bClosed) { ?>
-        <div class="alert alert-secondary py-2">종료된 프로젝트입니다. 새 업무 추가와 드래그 이동은 할 수 없습니다.</div>
+        </select>
+        <select id="fltPriority" class="form-control form-control-sm">
+            <option value="">우선순위 전체</option>
+            <?php foreach ($aPriorityName As $cKey => $cName) { ?>
+            <option value="<?= C::h( $cKey ) ?>"><?= C::h( $cName ) ?></option>
+            <?php } ?>
+        </select>
+        <?php if ($bEditable) { ?>
+        <button type="button" class="btn btn-sm btn-main" id="btnNewTask"><i class="fas fa-plus mr-1"></i>새 업무</button>
         <?php } ?>
-
-        <div class="row <?= $bEditable ? '' : 'kb-readonly' ?>" id="kanban">
-            <?php foreach ($aStatusName As $emStatus => $cName) { ?>
-            <div class="col-md-3 mb-3">
-                <div class="kb-col">
-                    <div class="kb-col-head"><?= C::h( $cName ) ?> <span class="badge badge-light kb-cnt" data-status="<?= C::h( $emStatus ) ?>">0</span></div>
-                    <div class="kb-list" data-status="<?= C::h( $emStatus ) ?>"></div>
-                    <?php if ($emStatus == 'DONE') { ?>
-                    <div class="text-center pb-2"><button type="button" class="btn btn-sm btn-outline-secondary" id="btnMoreDone" style="display:none;">더 보기</button></div>
-                    <?php } ?>
-                </div>
-            </div>
-            <?php } ?>
-        </div>
     </div>
+</div>
+<?php if ($bClosed) { ?>
+<div class="alert alert-light border py-2 small"><i class="fas fa-info-circle mr-1"></i>종료된 프로젝트입니다. 새 업무 추가와 드래그 이동은 할 수 없습니다.</div>
+<?php } ?>
+
+<div class="tk-board <?= $bEditable ? '' : 'kb-readonly' ?>" id="kanban">
+    <?php foreach ($aStatusName As $emStatus => $cName) { ?>
+    <div class="tk-col tk-col-<?= C::h( $emStatus ) ?>">
+        <div class="tk-col-head">
+            <span class="tk-st tk-st-<?= C::h( $emStatus ) ?>"></span><?= C::h( $cName ) ?>
+            <span class="kb-cnt" data-status="<?= C::h( $emStatus ) ?>">0</span>
+        </div>
+        <div class="kb-list" data-status="<?= C::h( $emStatus ) ?>"></div>
+        <?php if ($emStatus == 'DONE') { ?>
+        <div class="text-center pb-2"><button type="button" class="btn btn-sm btn-link text-muted" id="btnMoreDone" style="display:none;">더 보기</button></div>
+        <?php } ?>
+    </div>
+    <?php } ?>
+</div>
 </div>
 
 <script>
@@ -72,18 +61,23 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // 카드 한 장 (사용자 글자는 .text() 로만)
     function makeCard(o) {
-        var $c = $('<div class="kb-card">').attr('data-idx', o.nIdx);
+        var $c = $('<div class="kb-card">').attr('data-idx', o.nIdx).addClass('kb-pri-' + o.emPriority);
         if (o.bOverdue) { $c.addClass('kb-overdue'); }
-        var $t = $('<div class="kb-title font-weight-bold">').text(o.cTitle);
-        if (o.nFileCnt > 0) { $t.append(' ').append('<i class="fas fa-paperclip text-muted small"></i>'); }
-        $c.append($t);
+        $c.append($('<div class="kb-title">').text(o.cTitle));
 
-        var $meta = $('<div class="small text-muted mt-1 d-flex align-items-center">');
-        $meta.append($('<span class="mr-2">').text(o.cAssignName ? o.cAssignName : '미지정'));
-        $meta.append($('<span class="badge badge-light mr-2">').text(oPriority[o.emPriority] || ''));
+        var $meta = $('<div class="kb-meta">');
+        // 담당자 : 이름 첫 글자 동그라미 (마우스를 올리면 이름)
+        var $av = $('<span class="tk-avatar">').attr('title', o.cAssignName ? o.cAssignName : '미지정')
+            .text(o.cAssignName ? o.cAssignName.charAt(0) : '?');
+        if (!o.cAssignName) { $av.addClass('is-empty'); }
+        $meta.append($av);
+        if (o.emPriority !== 'NORMAL') {
+            $meta.append($('<span class="tk-chip">').addClass('tk-pri-' + o.emPriority).text(oPriority[o.emPriority] || ''));
+        }
+        if (o.nFileCnt > 0) { $meta.append($('<span class="small text-muted">').append('<i class="fas fa-paperclip"></i> ').append(document.createTextNode(o.nFileCnt))); }
         if (o.dDue) {
-            var $d = $('<span class="ml-auto">').text(o.dDue.substr(5).replace('-', '/'));
-            if (o.bOverdue) { $d.addClass('text-danger font-weight-bold').append(' ').append('<i class="fas fa-exclamation-triangle"></i>'); }
+            var $d = $('<span class="tk-due ml-auto">').text(o.dDue.substr(5).replace('-', '/'));
+            if (o.bOverdue) { $d.addClass('is-late').prepend('<i class="fas fa-exclamation-circle"></i> '); }
             $meta.append($d);
         }
         $c.append($meta);

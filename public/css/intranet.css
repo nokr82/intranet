@@ -112,3 +112,119 @@ body {
 .dir-avatar-lg.dir-avatar-text { line-height: 120px; font-size: 3rem; }
 .dir-duty { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: .25rem; }
 .dir-pre { white-space: pre-wrap; word-break: break-all; }
+
+/* ---- 업무 관리 ---- */
+/* 상태 색 : 할 일 회색 / 진행 중 대표색 / 보류 주황 / 완료 초록 */
+.tk-wrap { --tk-todo: #868e96; --tk-doing: var(--main-color); --tk-hold: #f08c00; --tk-done: #2f9e44; --tk-late: #e03131; --tk-line: #e9ecef; }
+
+/* 상단 탭 */
+.tk-tabs { display: flex; gap: .25rem; border-bottom: 1px solid var(--tk-line); margin-bottom: 1rem; }
+.tk-tabs a { padding: .6rem 1rem; color: #6c757d; font-weight: 600; border-bottom: 3px solid transparent; margin-bottom: -1px; }
+.tk-tabs a:hover { color: #343a40; text-decoration: none; }
+.tk-tabs a.active { color: var(--main-color); border-bottom-color: var(--main-color); }
+.tk-tabs i { margin-right: .35rem; }
+
+/* 요약 숫자 */
+.tk-stats { display: flex; flex-wrap: wrap; gap: .75rem; margin-bottom: 1rem; }
+.tk-stat { flex: 1 1 140px; background: #fff; border: 1px solid var(--tk-line); border-radius: .6rem; padding: .75rem 1rem; }
+.tk-stat-num { font-size: 1.6rem; font-weight: 700; line-height: 1.1; }
+.tk-stat-label { font-size: .8rem; color: #868e96; }
+.tk-stat.is-late .tk-stat-num { color: var(--tk-late); }
+
+/* 공통 카드 */
+.tk-panel { background: #fff; border: 1px solid var(--tk-line); border-radius: .6rem; box-shadow: 0 1px 2px rgba(0,0,0,.03); }
+.tk-panel-head { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; padding: .85rem 1rem; border-bottom: 1px solid var(--tk-line); }
+.tk-panel-title { font-weight: 700; font-size: 1.05rem; margin: 0; }
+.tk-section-title { font-size: .8rem; font-weight: 700; color: #868e96; letter-spacing: .02em; margin: 1.25rem 1rem .5rem; }
+
+/* 빠른 입력 */
+.tk-quick { display: flex; gap: .5rem; padding: 1rem; border-bottom: 1px solid var(--tk-line); }
+.tk-quick .form-control { border-radius: .5rem; background: #f8f9fa; border-color: transparent; height: 42px; }
+.tk-quick .form-control:focus { background: #fff; border-color: var(--main-color); box-shadow: 0 0 0 .15rem rgba(0,0,0,.05); }
+.tk-quick .btn { border-radius: .5rem; white-space: nowrap; }
+
+/* 업무 한 줄 */
+.tk-list { list-style: none; margin: 0; padding: 0; }
+.tk-row { display: flex; align-items: center; gap: .75rem; padding: .7rem 1rem; border-bottom: 1px solid var(--tk-line); transition: background .12s; }
+.tk-row:last-child { border-bottom: 0; }
+.tk-row:hover { background: #f8f9fb; }
+.tk-row .custom-control { margin: 0; min-height: 0; padding-left: 1.5rem; }
+.tk-row .task-title { flex: 1; min-width: 0; font-weight: 500; color: #212529; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tk-row .task-title:hover { color: var(--main-color); }
+.tk-row.is-done .task-title { color: #adb5bd; text-decoration: line-through; }
+.tk-row.is-late { box-shadow: inset 3px 0 0 var(--tk-late); }
+
+/* 작은 표시들 */
+.tk-chip { display: inline-flex; align-items: center; gap: .3rem; padding: .15rem .55rem; border-radius: 999px; font-size: .75rem; font-weight: 600; white-space: nowrap; background: #f1f3f5; color: #495057; }
+.tk-chip-project { background: #f1f3f5; color: #495057; max-width: 160px; overflow: hidden; text-overflow: ellipsis; }
+.tk-pri-HIGH   { background: #fff0f0; color: #e03131; }
+.tk-pri-NORMAL { background: #eef2ff; color: #4263eb; }
+.tk-pri-LOW    { background: #f1f3f5; color: #868e96; }
+.tk-due { font-size: .8rem; color: #868e96; white-space: nowrap; min-width: 58px; text-align: right; }
+.tk-due.is-late { color: var(--tk-late); font-weight: 700; }
+.tk-st { display: inline-flex; align-items: center; gap: .35rem; font-size: .75rem; font-weight: 600; white-space: nowrap; }
+.tk-st::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.tk-st-TODO { color: var(--tk-todo); } .tk-st-DOING { color: var(--tk-doing); } .tk-st-HOLD { color: var(--tk-hold); } .tk-st-DONE { color: var(--tk-done); }
+.tk-avatar { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; background: var(--main-color); color: #fff; font-size: .7rem; font-weight: 700; flex: none; }
+.tk-avatar.is-empty { background: #dee2e6; color: #868e96; }
+.tk-empty { text-align: center; color: #adb5bd; padding: 2.5rem 1rem; }
+.tk-empty i { display: block; font-size: 1.8rem; margin-bottom: .5rem; }
+.tk-fold { display: flex; align-items: center; gap: .4rem; padding: .6rem 1rem; font-weight: 700; font-size: .85rem; color: #6c757d; background: #fafbfc; border-top: 1px solid var(--tk-line); border-bottom: 1px solid var(--tk-line); cursor: pointer; }
+.tk-fold:hover { color: #343a40; text-decoration: none; }
+
+/* 진행률 */
+.tk-progress { height: 8px; border-radius: 999px; background: #f1f3f5; overflow: hidden; }
+.tk-progress > div { height: 100%; border-radius: 999px; background: var(--main-color); transition: width .3s; }
+.tk-progress.is-full > div { background: var(--tk-done); }
+
+/* 프로젝트 카드 */
+.tk-project { height: 100%; display: flex; flex-direction: column; padding: 1rem 1.1rem; transition: box-shadow .15s, transform .15s; }
+.tk-project:hover { box-shadow: 0 6px 18px rgba(0,0,0,.07); transform: translateY(-1px); }
+.tk-project-name { font-weight: 700; font-size: 1.05rem; color: #212529; word-break: break-all; }
+.tk-project-name:hover { color: var(--main-color); text-decoration: none; }
+.tk-project-desc { color: #868e96; font-size: .85rem; margin: .35rem 0 0; min-height: 1.3em; }
+.tk-project-foot { margin-top: auto; padding-top: 1rem; }
+.tk-scope-COMPANY { background: #fff4e6; color: #e8590c; }
+.tk-scope-DEPT { background: #e6fcf5; color: #0c8599; }
+.tk-more { border: 0; background: transparent; color: #adb5bd; padding: 0 .25rem; }
+.tk-more:hover { color: #495057; }
+
+/* 칸반 */
+.tk-board { display: grid; grid-template-columns: repeat(4, minmax(220px, 1fr)); gap: 1rem; overflow-x: auto; padding-bottom: .5rem; }
+.tk-col { background: #f4f5f7; border-radius: .6rem; display: flex; flex-direction: column; min-height: 320px; }
+.tk-col-head { display: flex; align-items: center; gap: .5rem; padding: .75rem .85rem .5rem; font-weight: 700; font-size: .9rem; }
+.tk-col-head .kb-cnt { margin-left: auto; background: #fff; color: #6c757d; border-radius: 999px; padding: .1rem .5rem; font-size: .75rem; }
+.tk-col-TODO  { border-top: 3px solid var(--tk-todo); }
+.tk-col-DOING { border-top: 3px solid var(--tk-doing); }
+.tk-col-HOLD  { border-top: 3px solid var(--tk-hold); }
+.tk-col-DONE  { border-top: 3px solid var(--tk-done); }
+.tk-col .kb-list { flex: 1; padding: .25rem .6rem .6rem; min-height: 120px; }
+.kb-card { background: #fff; border-radius: .5rem; padding: .65rem .75rem; margin-bottom: .55rem; cursor: pointer; box-shadow: 0 1px 2px rgba(9,30,66,.12); border-left: 3px solid transparent; transition: box-shadow .12s; }
+.kb-card:hover { box-shadow: 0 4px 12px rgba(9,30,66,.15); }
+.kb-card.kb-pri-HIGH { border-left-color: #e03131; }
+.kb-card.kb-overdue { background: #fff8f8; }
+.kb-card.sortable-ghost { opacity: .35; }
+.kb-card.sortable-chosen { box-shadow: 0 8px 20px rgba(9,30,66,.2); }
+.kb-title { font-weight: 600; font-size: .9rem; word-break: break-all; color: #212529; }
+.kb-meta { display: flex; align-items: center; gap: .4rem; margin-top: .55rem; }
+.tk-col-DONE .kb-title { color: #868e96; }
+.tk-filter .form-control { border-radius: .45rem; width: auto; }
+
+/* 부서 현황 표 */
+.tk-table { margin: 0; }
+.tk-table th { font-size: .78rem; color: #868e96; font-weight: 700; border-top: 0; background: #fafbfc; }
+.tk-table td, .tk-table th { vertical-align: middle; padding: .65rem 1rem; }
+.tk-num { display: inline-block; min-width: 28px; padding: .1rem .45rem; border-radius: 999px; font-weight: 700; font-size: .85rem; }
+.tk-num.is-zero { color: #ced4da; font-weight: 400; }
+.tk-num.is-late { background: #fff0f0; color: var(--tk-late); }
+.tk-member { display: flex; align-items: center; gap: .6rem; color: #212529; font-weight: 600; }
+.tk-member:hover { color: var(--main-color); text-decoration: none; }
+
+/* 업무 상세 창 */
+#taskModal .modal-content { border: 0; border-radius: .75rem; overflow: hidden; }
+#taskModal .modal-header { border-bottom: 0; border-top: 4px solid var(--main-color); padding-bottom: .25rem; }
+#taskModal label { font-size: .8rem; font-weight: 700; color: #6c757d; margin-bottom: .3rem; }
+#taskModal #taskTitle { font-size: 1.1rem; font-weight: 600; }
+#taskModal .modal-footer { background: #fafbfc; }
+#taskModal #btnTaskSave { background: var(--main-color); border-color: var(--main-color); }
+#taskModal #taskCommentList li { background: #f8f9fa; border-radius: .5rem; padding: .5rem .7rem; margin-bottom: .4rem; }

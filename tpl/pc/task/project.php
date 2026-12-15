@@ -5,70 +5,71 @@
  */
 use App\func\CommonClass As C;
 ?>
+<div class="tk-wrap">
 <?php include __DIR__.'/inc/tabs.php'; ?>
 
-<div class="card card-outline card-main">
-    <div class="card-header d-flex align-items-center">
-        <div class="btn-group btn-group-sm mr-auto">
-            <a href="/task/project?cFilter=OPEN" class="btn <?= $cFilter == 'OPEN' ? 'btn-main' : 'btn-outline-secondary' ?>">진행 중</a>
-            <a href="/task/project?cFilter=CLOSE" class="btn <?= $cFilter == 'CLOSE' ? 'btn-main' : 'btn-outline-secondary' ?>">종료</a>
-        </div>
-        <button type="button" class="btn btn-sm btn-main" id="btnAddProject"><i class="fas fa-plus mr-1"></i>프로젝트 만들기</button>
+<div class="d-flex align-items-center mb-3">
+    <div class="btn-group btn-group-sm mr-auto">
+        <a href="/task/project?cFilter=OPEN" class="btn <?= $cFilter == 'OPEN' ? 'btn-main' : 'btn-outline-secondary' ?>">진행 중</a>
+        <a href="/task/project?cFilter=CLOSE" class="btn <?= $cFilter == 'CLOSE' ? 'btn-main' : 'btn-outline-secondary' ?>">종료</a>
     </div>
-    <div class="card-body p-0">
-        <table class="table table-hover mb-0">
-            <thead>
-                <tr>
-                    <th>프로젝트</th>
-                    <th style="width:90px;">범위</th>
-                    <th style="width:110px;">만든 사람</th>
-                    <th style="width:220px;">진행률</th>
-                    <th style="width:150px;"></th>
-                </tr>
-            </thead>
-            <tbody>
-                <?php foreach ($aProjectList As $aProject) {
-                    $nTotal = intval( $aProject['nTotal'] );
-                    $nDone  = intval( $aProject['nDone'] );
-                    $nPct   = $nTotal > 0 ? (int)floor( $nDone * 100 / $nTotal ) : 0;
-                ?>
-                <tr>
-                    <td>
-                        <a href="/task/board?nProjectIdx=<?= intval( $aProject['nIdx'] ) ?>" class="font-weight-bold"><?= C::h( $aProject['cName'] ) ?></a>
-                        <?php if ($aProject['txDesc'] != '') { ?><div class="small text-muted"><?= C::h( mb_strimwidth( $aProject['txDesc'], 0, 80, '...' ) ) ?></div><?php } ?>
-                    </td>
-                    <td>
-                        <?php if ($aProject['emScope'] == 'COMPANY') { ?>
-                            <span class="badge badge-danger">전사</span>
-                        <?php } else { ?>
-                            <span class="badge badge-success">부서</span>
-                            <div class="small text-muted"><?= C::h( $aProject['cDeptName'] ) ?></div>
-                        <?php } ?>
-                    </td>
-                    <td><?= C::h( $aProject['cMemberName'] ) ?></td>
-                    <td>
-                        <div class="progress" style="height:10px;"><div class="progress-bar bg-success" style="width:<?= $nPct ?>%;"></div></div>
-                        <div class="small text-muted mt-1"><?= $nPct ?>% (<?= $nDone ?>/<?= $nTotal ?>)</div>
-                    </td>
-                    <td class="text-right">
-                        <?php if ($aProject['bManage']) { ?>
-                        <button type="button" class="btn btn-xs btn-outline-secondary btn-edit"
-                                data-idx="<?= intval( $aProject['nIdx'] ) ?>"
+    <button type="button" class="btn btn-sm btn-main" id="btnAddProject"><i class="fas fa-plus mr-1"></i>프로젝트 만들기</button>
+</div>
+
+<div class="row">
+    <?php foreach ($aProjectList As $aProject) {
+        $nTotal = intval( $aProject['nTotal'] );
+        $nDone  = intval( $aProject['nDone'] );
+        $nPct   = $nTotal > 0 ? (int)floor( $nDone * 100 / $nTotal ) : 0;
+        $nIdx   = intval( $aProject['nIdx'] );
+    ?>
+    <div class="col-md-6 col-xl-4 mb-3">
+        <div class="tk-panel tk-project">
+            <div class="d-flex align-items-start">
+                <a href="/task/board?nProjectIdx=<?= $nIdx ?>" class="tk-project-name mr-auto"><?= C::h( $aProject['cName'] ) ?></a>
+                <?php if ($aProject['bManage']) { ?>
+                <div class="dropdown">
+                    <button type="button" class="tk-more" data-toggle="dropdown" aria-label="메뉴"><i class="fas fa-ellipsis-h"></i></button>
+                    <div class="dropdown-menu dropdown-menu-right">
+                        <button type="button" class="dropdown-item btn-edit"
+                                data-idx="<?= $nIdx ?>"
                                 data-name="<?= C::h( $aProject['cName'] ) ?>"
-                                data-desc="<?= C::h( $aProject['txDesc'] ) ?>">수정</button>
-                        <button type="button" class="btn btn-xs btn-outline-secondary btn-close-project"
-                                data-idx="<?= intval( $aProject['nIdx'] ) ?>" data-close="<?= $cFilter == 'OPEN' ? 'Y' : 'N' ?>"><?= $cFilter == 'OPEN' ? '종료' : '재개' ?></button>
-                        <button type="button" class="btn btn-xs btn-outline-danger btn-delete" data-idx="<?= intval( $aProject['nIdx'] ) ?>">삭제</button>
-                        <?php } ?>
-                    </td>
-                </tr>
+                                data-desc="<?= C::h( $aProject['txDesc'] ) ?>"><i class="fas fa-pen fa-fw mr-1"></i>수정</button>
+                        <button type="button" class="dropdown-item btn-close-project"
+                                data-idx="<?= $nIdx ?>" data-close="<?= $cFilter == 'OPEN' ? 'Y' : 'N' ?>">
+                            <i class="fas <?= $cFilter == 'OPEN' ? 'fa-archive' : 'fa-redo' ?> fa-fw mr-1"></i><?= $cFilter == 'OPEN' ? '종료' : '재개' ?>
+                        </button>
+                        <div class="dropdown-divider"></div>
+                        <button type="button" class="dropdown-item text-danger btn-delete" data-idx="<?= $nIdx ?>"><i class="fas fa-trash-alt fa-fw mr-1"></i>삭제</button>
+                    </div>
+                </div>
                 <?php } ?>
-                <?php if (COUNT( $aProjectList ) == 0) { ?>
-                <tr><td colspan="5" class="text-center text-muted py-4"><?= $cFilter == 'OPEN' ? '진행 중인 프로젝트가 없습니다.' : '종료된 프로젝트가 없습니다.' ?></td></tr>
-                <?php } ?>
-            </tbody>
-        </table>
+            </div>
+            <p class="tk-project-desc"><?= C::h( mb_strimwidth( $aProject['txDesc'], 0, 90, '...' ) ) ?></p>
+
+            <div class="mt-2">
+                <span class="tk-chip tk-scope-<?= C::h( $aProject['emScope'] ) ?>">
+                    <?= $aProject['emScope'] == 'COMPANY' ? '전사' : C::h( $aProject['cDeptName'] != '' ? $aProject['cDeptName'] : '부서' ) ?>
+                </span>
+                <span class="small text-muted ml-1"><i class="fas fa-user-edit mr-1"></i><?= C::h( $aProject['cMemberName'] ) ?></span>
+            </div>
+
+            <div class="tk-project-foot">
+                <div class="d-flex justify-content-between small mb-1">
+                    <span class="text-muted">진행률</span>
+                    <span><b><?= $nPct ?>%</b> <span class="text-muted">· <?= $nDone ?>/<?= $nTotal ?></span></span>
+                </div>
+                <div class="tk-progress <?= $nTotal > 0 && $nDone == $nTotal ? 'is-full' : '' ?>"><div style="width:<?= $nPct ?>%;"></div></div>
+            </div>
+        </div>
     </div>
+    <?php } ?>
+</div>
+<?php if (COUNT( $aProjectList ) == 0) { ?>
+<div class="tk-panel tk-empty">
+    <i class="far fa-folder-open"></i><?= $cFilter == 'OPEN' ? '진행 중인 프로젝트가 없습니다.' : '종료된 프로젝트가 없습니다.' ?>
+</div>
+<?php } ?>
 </div>
 
 <!-- 프로젝트 등록·수정 모달 -->

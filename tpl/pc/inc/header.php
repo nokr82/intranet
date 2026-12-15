@@ -62,7 +62,7 @@ $bBoardOpen   = $cMenu == 'board';
     <?php foreach ((isset($aPageCss) && is_array($aPageCss) ? $aPageCss : []) As $cCss) { ?>
     <link rel="stylesheet" href="<?= C::h($cCss) ?>">
     <?php } ?>
-    <link rel="stylesheet" href="/css/intranet.css?v=6">
+    <link rel="stylesheet" href="/css/intranet.css?v=7">
     <!-- 회사 대표색 (관리자 > 회사 설정) -->
     <style>:root { --main-color: <?= $cMainColor ?>; }</style>
 </head>
