@@ -78,6 +78,13 @@ $bBoardOpen   = $cMenu == 'board';
         </ul>
 
         <ul class="navbar-nav ml-auto">
+            <!-- 크롬 알림 켜기·끄기 (notify.js) -->
+            <li class="nav-item">
+                <a class="nav-link" href="#" role="button" id="notifyToggle" data-member="<?= intval($member['nIdx']) ?>" title="크롬 알림 켜기">
+                    <i class="far fa-bell-slash"></i>
+                    <span class="d-none d-md-inline small">알림 켜기</span>
+                </a>
+            </li>
             <!-- 메신저 안 읽음 배지 (메신저 단계에서 연결) -->
             <li class="nav-item">
                 <a class="nav-link" href="/chat" title="메신저">

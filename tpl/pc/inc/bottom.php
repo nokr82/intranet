@@ -23,6 +23,7 @@ use App\func\CommonClass As C;
 <?php foreach ((isset($aPageJs) && is_array($aPageJs) ? $aPageJs : []) As $cJs) { ?>
 <script src="<?= C::h($cJs) ?>"></script>
 <?php } ?>
-<script src="/js/common.js?v=3"></script>
+<script src="/js/notify.js?v=1"></script>
+<script src="/js/common.js?v=4"></script>
 </body>
 </html>

@@ -20,7 +20,7 @@ use App\chat\ChatModel;
  *   /chat/invite          그룹방 초대 (ajax POST)
  *   /chat/rename          그룹방 이름 변경 (ajax POST)
  *   /chat/leave           방 나가기 (ajax POST)
- *   /chat/unreadCount     전체 안 읽은 수 (ajax, 상단 배지 10초마다)
+ *   /chat/unreadCount     전체 안 읽은 수 (ajax, 상단 배지 10초마다). nAfter 가 있으면 크롬 알림용 새 메시지도
  */
 Class ChatController extends BaseController
 {
@@ -414,11 +414,25 @@ Class ChatController extends BaseController
     }
 
     /**
-     * 전체 안 읽은 수 (상단 배지)
+     * 전체 안 읽은 수 (상단 배지) + 크롬 알림용 새 메시지
+     * 입력 : nAfter (크롬 알림을 켠 브라우저만 보냄. 어디까지 알렸는지, 0 이면 기준 번호 nLast 만 돌려줌)
      */
     public function unreadCount()
     {
-        CommonClass::jsonOut( [ 'result' => true, 'nCnt' => $this->oChatModel->getUnreadTotal( $this->nMe ) ] );
+        $aOut = [ 'result' => true, 'nCnt' => $this->oChatModel->getUnreadTotal( $this->nMe ) ];
+
+        if (isset($_GET['nAfter'])) {
+            $nAfter        = intval( CommonClass::getRequest('nAfter') );
+            $nLast         = $this->oChatModel->getNotifyLastIdx();
+            $aOut['nLast'] = $nLast;
+            $aOut['aNew']  = [];
+
+            if ($nAfter > 0 && $nLast > $nAfter && $aOut['nCnt'] > 0) {
+                $aOut['aNew'] = array_map( [ $this, 'formatNotify' ], $this->oChatModel->getNotifyRows( $this->nMe, $nAfter, $nLast ) );
+            }
+        }
+
+        CommonClass::jsonOut( $aOut );
     }
 
     /* =====================================================================
@@ -551,9 +565,37 @@ Class ChatController extends BaseController
     }
 
     /**
-     * 방 목록 미리보기 문구
+     * 크롬 알림 한 건 (제목 : 1:1 은 보낸 사람, 그룹은 방 이름)
+     * - 업무 알림처럼 맨 끝에 업무 링크가 있으면 누를 때 그 업무를 열고, 아니면 대화방을 엶
      */
-    protected function makePreview( $emType, $cContent, $cFile ) : String
+    protected function formatNotify( Array $aRow ) : Array
+    {
+        $cSender = trim( $aRow['cName'].' '.$aRow['cPosition'] );
+        $cText   = (string)$aRow['txContent'];
+        $cUrl    = '/chat?nRoomIdx='.intval($aRow['nRoomIdx']);
+
+        if ($aRow['emType'] == 'TEXT' && preg_match( '#^(.+\S)\s+(/task/view\?nIdx=\d+)\s*$#su', $cText, $aHit )) {
+            $cText = $aHit[1];
+            $cUrl  = $aHit[2];
+        }
+
+        $cBody  = $this->makePreview( $aRow['emType'], $cText, $aRow['cOrgName'], 150 );
+        $bGroup = $aRow['emRoomType'] == 'GROUP';
+
+        return [
+            'nRoomIdx' => intval($aRow['nRoomIdx']),
+            'nMsgIdx'  => intval($aRow['nMsgIdx']),
+            'nCnt'     => intval($aRow['nCnt']),
+            'cTitle'   => $bGroup ? (string)$aRow['cRoomName'] : $cSender,
+            'cBody'    => $bGroup ? $cSender.' : '.$cBody : $cBody,
+            'cUrl'     => $cUrl,
+        ];
+    }
+
+    /**
+     * 방 목록·크롬 알림 미리보기 문구
+     */
+    protected function makePreview( $emType, $cContent, $cFile, int $nLen = 40 ) : String
     {
         switch ((string)$emType) {
             case 'IMAGE' : return '사진';
@@ -561,7 +603,7 @@ Class ChatController extends BaseController
             case ''      : return '';
         }
 
-        return mb_substr( preg_replace('/\s+/u', ' ', (string)$cContent), 0, 40 );
+        return mb_substr( preg_replace('/\s+/u', ' ', (string)$cContent), 0, $nLen );
     }
 
     protected function fail( String $cMsg ) : void

@@ -31,6 +31,7 @@ docker compose logs app       # "설치 토큰" 확인
   git fetch && git show origin/main:sql/schema.sql | docker compose exec -T db mariadb -uroot -p'DB_ROOT_비밀번호' intranet
   git pull
   ```
+- 크롬 알림 : 직원마다 상단 종 버튼("알림 켜기")을 한 번 눌러 허용. 새 메시지와 업무 알림(담당자 지정·댓글·완료)이 PC 알림으로 뜸. 인트라넷 탭이 하나라도 열려 있어야 하고 HTTPS 주소에서만 동작 (DB 변경 없음)
 - 프로필 사진은 `files/profile/` (Docker 는 `data/files/profile/`) 에 저장되고 로그인한 사람에게만 보임
 - 보존 데이터는 전부 `data/` 아래 (DB, 설정, 첨부, 업로드)
 - HTTPS 는 앞단에 nginx·Caddy 등 리버스 프록시를 두고 8080 으로 넘기는 방식 권장

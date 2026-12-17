@@ -352,6 +352,45 @@ Class ChatModel extends models
     }
 
     /**
+     * 크롬 알림 기준 번호 : 저장된 지 5초 지난 마지막 메시지 번호
+     * - 보고 있는 방의 새 메시지는 2~3초 안에 읽음 처리되므로, 조금 기다려야 보고 있는 대화까지 알림이 뜨지 않음
+     */
+    public function getNotifyLastIdx() : int
+    {
+        $aRow = $this->connection()->getRow( "
+            SELECT `nIdx` FROM `TBL_CHAT_MSG` WHERE `dtDate` <= '".date( 'Y-m-d H:i:s', time() - 5 )."'
+            ORDER BY `nIdx` DESC LIMIT 1
+        " );
+
+        return is_array($aRow) ? intval($aRow['nIdx']) : 0;
+    }
+
+    /**
+     * 크롬 알림용 안 읽은 새 메시지 (nAfterIdx 초과 ~ nLastIdx 이하) : 방마다 마지막 메시지 하나 + 건수
+     */
+    public function getNotifyRows( int $nMemberIdx, int $nAfterIdx, int $nLastIdx ) : Array
+    {
+        return $this->connection()->getAll( "
+            SELECT    X.`nRoomIdx`, X.`nMsgIdx`, X.`nCnt`, R.`emType` As `emRoomType`, R.`cName` As `cRoomName`,
+                      G.`emType`, G.`txContent`, G.`cOrgName`, M.`cName`, M.`cPosition`
+            FROM      (
+                          SELECT   CM.`nRoomIdx`, MAX(N.`nIdx`) As `nMsgIdx`, COUNT(1) As `nCnt`
+                          FROM     `TBL_CHAT_MEMBER` CM
+                          JOIN     `TBL_CHAT_MSG` N ON N.`nRoomIdx` = CM.`nRoomIdx` AND N.`nIdx` > CM.`nLastReadIdx`
+                          WHERE    CM.`nMemberIdx` = {$nMemberIdx} AND CM.`emLeave` = 'N'
+                            AND    N.`nIdx` > {$nAfterIdx} AND N.`nIdx` <= {$nLastIdx}
+                            AND    N.`nMemberIdx` <> {$nMemberIdx} AND N.`emType` <> 'SYSTEM'
+                          GROUP BY CM.`nRoomIdx`
+                      ) X
+            JOIN      `TBL_CHAT_MSG` G ON G.`nIdx` = X.`nMsgIdx`
+            JOIN      `TBL_CHAT_ROOM` R ON R.`nIdx` = X.`nRoomIdx`
+            LEFT JOIN `TBL_MEMBER` M ON M.`nIdx` = G.`nMemberIdx`
+            ORDER BY  X.`nMsgIdx` ASC
+            LIMIT     50
+        " );
+    }
+
+    /**
      * 대화 상대로 고를 수 있는 직원 (사용 중, 나 제외)
      */
     public function getMemberList( int $nMe ) : Array

@@ -22,19 +22,23 @@
         var cBaseTitle = document.title;
         var oTimer = null;
 
+        var oNotify = window.IntranetNotify;    // 크롬 알림 (notify.js)
+
         var checkUnread = function () {
             clearTimeout(oTimer);
-            $.getJSON('/chat/unreadCount').done(function (oRes) {
+            $.getJSON('/chat/unreadCount', oNotify ? oNotify.param() : {}).done(function (oRes) {
                 if (!oRes || !oRes.result) { return; }
                 var n = parseInt(oRes.nCnt, 10) || 0;
                 $badge.text(n > 99 ? '99+' : n).toggle(n > 0);
                 // 브라우저 탭 제목에도 표시 → 다른 탭에 있어도 새 메시지를 알 수 있음
                 document.title = (n > 0 ? '(' + (n > 99 ? '99+' : n) + ') ' : '') + cBaseTitle;
+                if (oNotify) { oNotify.handle(oRes); }
             }).always(function () {
                 oTimer = setTimeout(checkUnread, document.visibilityState === 'visible' ? 10000 : 30000);
             });
         };
 
+        window.refreshChatBadge = checkUnread;
         checkUnread();
         document.addEventListener('visibilitychange', function () {
             if (document.visibilityState === 'visible') { checkUnread(); }

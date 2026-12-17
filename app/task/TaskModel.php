@@ -428,7 +428,7 @@ Class TaskModel extends models
     }
 
     /**
-     * 사용 중인 직원 한 명 (없거나 사용 안 함이면 null) : nIdx, cName, nDeptIdx
+     * 사용 중인 직원 한 명 (없거나 사용 안 함이면 null) : nIdx, cName, nDeptIdx, emLevel
      */
     public function getActiveMember( int $nMemberIdx ) : ?Array
     {
@@ -438,7 +438,7 @@ Class TaskModel extends models
 
         try {
             $aRow = $this->connection()->getRow( "
-                SELECT `nIdx`, `cName`, `nDeptIdx` FROM `TBL_MEMBER` WHERE `nIdx` = {$nMemberIdx} AND `emUse` = 'Y'
+                SELECT `nIdx`, `cName`, `nDeptIdx`, `emLevel` FROM `TBL_MEMBER` WHERE `nIdx` = {$nMemberIdx} AND `emUse` = 'Y'
             " );
         } catch (Exception $e) {
             return null;

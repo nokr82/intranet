@@ -585,6 +585,7 @@ Class TaskController extends BaseController
                 $this->fail( '저장에 실패했습니다.' );
             }
             $this->oTaskModel->setNotify( $nNew, $aNotify );
+            $this->notifyAssign( $nNew, 0 );
 
             CommonClass::jsonOut( [ 'result' => true, 'nIdx' => $nNew ] );
         }
@@ -601,6 +602,7 @@ Class TaskController extends BaseController
             $this->fail( '저장에 실패했습니다.' );
         }
         $this->oTaskModel->setNotify( $nIdx, $aNotify );
+        $this->notifyAssign( $nIdx, intval( $aTask['nAssignIdx'] ) );
         $this->applyStatus( $aTask, $emStatus, TaskPolicy::canMove( $aTask, $this->aMember ) );
 
         CommonClass::jsonOut( [ 'result' => true, 'nIdx' => $nIdx ] );
@@ -642,6 +644,7 @@ Class TaskController extends BaseController
         if ($this->oCommentModel->insertComment( intval( $aTask['nIdx'] ), intval( $this->aMember['nIdx'] ), $txContent ) < 1) {
             $this->fail( '댓글 저장에 실패했습니다.' );
         }
+        TaskNotifier::sendComment( $aTask, $this->aMember, $txContent );
 
         CommonClass::jsonOut( [ 'result' => true, 'aComment' => $this->commentList( $aTask ) ] );
     }
@@ -1093,6 +1096,23 @@ Class TaskController extends BaseController
             $aTask = $this->oTaskModel->getTask( $nIdx );
             if ($aTask !== null) {
                 TaskNotifier::sendDone( $aTask, $this->aMember );
+            }
+        }
+        catch (\Throwable $e) {
+            // 알림 실패는 무시
+        }
+    }
+
+    /**
+     * 담당자가 새로 바뀐 경우 그 사람에게 알림 (실패해도 저장 결과에는 영향 없음)
+     * nOldAssign : 저장 전 담당자 (새 업무면 0)
+     */
+    protected function notifyAssign( int $nIdx, int $nOldAssign ) : void
+    {
+        try {
+            $aTask = $this->oTaskModel->getTask( $nIdx );
+            if ($aTask !== null && intval( $aTask['nAssignIdx'] ) != $nOldAssign) {
+                TaskNotifier::sendAssign( $aTask, $this->aMember );
             }
         }
         catch (\Throwable $e) {
